@@ -289,7 +289,7 @@ export function flipSel() { commit((c) => { for (const id of app.sel) { const o 
 export function goTo(id) { const o = byId(app.c, id); if (!o) return; const c = isWire(o) ? [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2] : bodyCenter(o); const [sx, sy] = proj(...c); if (sx < 60 || sy < 60 || sx > view.w - 60 || sy > view.h - 60) animateTo({ x: view.x + view.w / 2 - sx, y: view.y + view.h / 2 - sy }); }
 
 export function initStage(r) {
-  root = r; svg = el('svg', { class: 'world', 'aria-hidden': 'true' }); svg.innerHTML = `<defs>${DEFS}${EXTRA_DEFS}</defs>`;
+  root = r; svg = el('svg', { class: 'world', 'aria-hidden': 'true' }); const ds = el('svg', { class: 'defs', width: 0, height: 0, 'aria-hidden': 'true' }); ds.innerHTML = `<defs>${DEFS}${EXTRA_DEFS}</defs>`; document.body.append(ds);
   world = el('g'); gBoard = el('g'); gLie = el('g'); gPart = el('g'); gWire = el('g'); gOver = el('g', { class: 'over' }); world.append(gBoard, gLie, gWire, gPart, gOver); night = el('rect', { class: 'night', width: '100%', height: '100%' }); svg.append(world, night);
   root.prepend(svg); tip = root.querySelector('.tip'); quick = root.querySelector('.quick');
   new ResizeObserver(() => { const b = root.getBoundingClientRect(); if (!b.width) return; const first = !view.ready; view.x += (b.width - view.w) / 2; view.y += (b.height - view.h) / 2; view.w = b.width; view.h = b.height; view.ready = true; if (first) fit(true); else applyView(); }).observe(root);

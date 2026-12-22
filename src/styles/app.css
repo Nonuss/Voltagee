@@ -1,7 +1,7 @@
 :root {
   --mat: #d5ddd9; --mat2: #c9d3ce; --sur: #f4f7f5; --sur2: #e8eeeb; --line: #c3cdc8; --ink: #16211d; --ink2: #4b5a54; --acc: #b4501f; --acc-ink: #fff; --bad: #b3261e; --bad-bg: #fbe9e6;
   --u: #7d5700; --i: #0b6187; --r: #87366f; --ok: #1d6b43;
-  --f: 'Schibsted Grotesk Variable', system-ui, sans-serif; --m: 'Martian Mono Variable', ui-monospace, monospace; --rs: 6px; --rl: 10px; --out: cubic-bezier(.22, 1, .36, 1);
+  --f: 'Schibsted Grotesk Variable', system-ui, sans-serif; --m: 'Martian Mono Variable', 'Schibsted Grotesk Variable', system-ui, monospace; --rs: 6px; --rl: 10px; --out: cubic-bezier(.22, 1, .36, 1);
 }
 [data-view=strom] { --mat: #0d1412; --mat2: #16201d; --sur: #131c19; --sur2: #1c2825; --line: #2b3a35; --ink: #e8f0ec; --ink2: #a3b4ad; --acc: #f08a4b; --acc-ink: #1a0d05; --bad: #ff8a7a; --bad-bg: #37191a; --u: #f5c451; --i: #6fd3ff; --r: #e79ad2; --ok: #7fdca8; color-scheme: dark; }
 [data-view=nachschlagen] { --mat: #f4f7f5; }
@@ -13,7 +13,7 @@ button, input, select, textarea { font: inherit; color: inherit; } button { curs
 [hidden] { display: none !important; } ::selection { background: var(--acc); color: var(--acc-ink); } :focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; border-radius: 4px; }
 .ic { width: 18px; height: 18px; fill: currentColor; flex: none; display: block; } .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .skip { position: absolute; left: 12px; top: -60px; z-index: 99; background: var(--ink); color: var(--sur); padding: 10px 14px; border-radius: var(--rs); } .skip:focus { top: 10px; }
-.noscript { padding: 24px; }
+.defs { position: absolute; width: 0; height: 0; } .noscript { padding: 24px; }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 0 13px; border-radius: var(--rs); background: var(--sur); border: 1px solid var(--line); font-weight: 600; font-size: 14px; line-height: 1.2; white-space: nowrap; transition: background-color .15s, border-color .15s, transform .12s var(--out); }
 .btn:active, .ib:active { transform: scale(.97); } .btn.sm { min-height: 32px; padding: 0 10px; font-size: 13px; } .btn.sm .ic { width: 16px; height: 16px; } .btn.pri { background: var(--acc); border-color: var(--acc); color: var(--acc-ink); }
