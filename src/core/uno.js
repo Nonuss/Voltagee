@@ -24,7 +24,7 @@ export class Uno {
     this.pins = Array.from({ length: 20 }, () => ({ mode: 0, out: 0, pwm: null, tone: null, servo: null, last: 0 }));
     this.us = 0; this.t0 = null; this.limit = 0; this.simUs = 0; this.line = 0; this.depth = 0;
     this.dirty = false; this.poll = false; this.seed = 1; this.changed = true;
-    this.rx = []; this.tx = 0; this.baud = 0; this.halted = null;
+    this.flipAt = undefined; this.rx = []; this.tx = 0; this.baud = 0; this.halted = null;
     this.lcd = null;
     this.gen = this.program && !this.error ? this.start() : null;
   }
@@ -106,6 +106,7 @@ export class Uno {
     const p = this._pin(n), o = v ? 1 : 0;
     if (p.out === o && p.pwm == null && !p.tone && !p.servo) { this.us += 4; return; }
     yield* this._sync(4, true);
+    if (p.out !== o) { p.flips = (p.flips || 0) + 1; p.flipAt = this.flipAt = this.us; }
     this._set(p, { out: o, pwm: null });
   }
   *analogWrite(n, v) {

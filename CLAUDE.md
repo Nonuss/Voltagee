@@ -13,10 +13,13 @@ Lern- und Bauwerkzeug für Elektronik. Leitidee und Gestaltungswerte stehen in `
 - `src/advisor`: Helfer, der Fehler findet und Vorschläge baut.
 - `src/parts`: Katalog und Zeichnungen. `src/projects`: 22 Projekte.
 - `src/lexikon`: Texte und Bilder zum Nachschlagen.
-- `src/ui`: Werkbank, Stromansicht (`flow.js`), Oszilloskop (`code.js`), Messwerte als Text (`werte.js`).
+- `src/ui`: Werkbank, Stromansicht (`flow.js`), Bewegung und Hinweis dazu (`strom.js`), Oszilloskop (`code.js`), Messwerte als Text (`werte.js`).
 
 ## Messwerte
 - Anzeigen nie aus `e.mean`, `e.rms` oder `vMean` lesen, das sind Werte eines einzelnen Bildes. Immer `src/ui/werte.js` nehmen (ganze Perioden, Effektivwert mit ~).
+
+- Bewegung in der Stromansicht kommt nur aus `src/ui/strom.js` (`bewegung`, `jetzt`): schnelle Größen aus Messfenstern mit Schwingungsanteilen, langsame aus dem Augenblick. Der Hinweis oben links ist `lage`. Tests in `test/strom.test.js`.
+- Lexikonbilder rechnen mit denselben Formeln wie die Werkbank.
 
 ## Sicherheit
 - Code und Titel aus geteilten Links sind fremder Text: immer maskieren, siehe `test/sicherheit.test.js`.

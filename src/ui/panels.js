@@ -14,6 +14,7 @@ import { setSound } from './sound.js';
 import { advise } from '../advisor/index.js';
 import { autoPlace } from '../core/place.js';
 import { explain } from './explain.js';
+import { lage } from './strom.js';
 import { ramp, scale } from './flow.js';
 import { guideHtml, guideAct, guideTick } from './guide.js';
 import { openLibrary } from './library.js';
@@ -148,7 +149,7 @@ function lesen() {
   $('.lesen').innerHTML = `<div class="advhead"><h2>So liest du das Bild</h2><button class="ib close" data-close aria-label="Schließen">${icon('x')}</button></div>
   <div class="ramp"><div class="rb" style="background:linear-gradient(90deg,${[0, 0.15, 0.3, 0.46, 0.62, 0.8, 1].map(ramp).join(',')})"></div><div class="rl"><span>0 V</span><span class="rmax"></span></div></div>
   <p>Die <b>Farbe</b> zeigt die Spannung an dieser Stelle. Das <b>Tempo</b> der Punkte zeigt, wie viel Strom fließt.</p>
-  <p class="acnote" hidden>Das Zeichen ~ steht für Wechselstrom. Die Zahl dahinter ist der Effektivwert, also der Gleichstrom, der gleich viel Wärme erzeugen würde.</p>
+  <p class="acnote" hidden>Bei Wechselstrom pendeln die Punkte hin und her, hier stark verlangsamt. Das Zeichen ~ steht für Wechselstrom. Die Zahl dahinter ist der Effektivwert, also der Gleichstrom, der gleich viel Wärme erzeugen würde.</p>
   <div class="flds"><div class="row"><label for="sp">Zeit</label><select id="sp">${SPEEDS.map(([v, t]) => `<option value="${v}"${v === app.speed ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
   <div class="row"><label for="hoehe">Spannung als Höhe</label><input type="checkbox" class="sw" id="hoehe"${app.tilt ? ' checked' : ''}></div><div class="row"><label for="werte">Messwerte zeigen</label><input type="checkbox" class="sw" id="werte"${app.values ? ' checked' : ''}></div><div class="row"><label for="elek">Weg der Elektronen zeigen</label><input type="checkbox" class="sw" id="elek"${app.electrons ? ' checked' : ''}></div></div>
   <p class="enote">${app.electrons ? 'Elektronen sind negativ geladen und wandern von Minus nach Plus.' : 'Technisch zeichnet man den Strom von Plus nach Minus. Die Elektronen selbst wandern andersherum.'} In echten Kabeln kriechen sie mit weniger als einem Millimeter pro Sekunde. Trotzdem geht das Licht sofort an, weil sie das ganze Kabel schon füllen und alle gleichzeitig losgeschoben werden. <a href="#/nachschlagen/strom">Mehr zum Strom</a></p>`;
@@ -158,7 +159,9 @@ function lesenAct(e) {
   if (i.id === 'sp') { app.speed = +i.value; emit('speed'); } if (i.id === 'hoehe') { app.tilt = i.checked; emit('tilt'); } if (i.id === 'werte') app.values = i.checked; if (i.id === 'elek') { app.electrons = i.checked; const y = $('.side').scrollTop; lesen(); $('.side').scrollTop = y; $('#elek').focus(); }
 }
 let rm = '';
-export function tickSide() { live(); if (app.view === 'strom') { const t = si(scale.max, 'V', 2); if (t !== rm || !$('.rmax')?.textContent) { rm = t; const m = $('.rmax'); if (m) m.textContent = t; } const a = $('.acnote'); if (a) a.hidden = !alternating(app.sim); } }
+let lt = '';
+function lageZeigen() { const t = lage(app.sim), box = $('.lage'), s = app.view === 'strom' && app.running ? t : ''; if (s === lt) return; lt = s; box.textContent = s; box.hidden = !s; }
+export function tickSide() { live(); lageZeigen(); if (app.view === 'strom') { const t = si(scale.max, 'V', 2); if (t !== rm || !$('.rmax')?.textContent) { rm = t; const m = $('.rmax'); if (m) m.textContent = t; } const a = $('.acnote'); if (a) a.hidden = !alternating(app.sim); } }
 
 // ---------- Leisten auf der Werkbank, Handy ----------
 export function sheet(n) { const d = document.documentElement; if (d.dataset.sheet === n || !n) delete d.dataset.sheet; else d.dataset.sheet = n; document.querySelectorAll('.dock button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.s === d.dataset.sheet)); if (n !== 'code' && drawer.open && matchMedia('(max-width: 899px)').matches) showTab('code', false); if (d.dataset.sheet === 'code') showTab('code', true); }
