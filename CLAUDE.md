@@ -11,6 +11,7 @@ Lern- und Bauwerkzeug für Elektronik. Leitidee und Gestaltungswerte stehen in `
 ## Aufbau
 - `src/core`: Rechenkern ohne DOM. `sim.js` (Simulation, Messfenster), `elements.js` (Bauteilmodelle), `sketch.js` (Arduino-Übersetzer), `netlist`, `edit`, `terminals`.
 - `src/advisor`: Helfer, der Fehler findet und Vorschläge baut.
+  `passend.js` rechnet den richtigen Wert für das gewählte Teil (LED, Widerstand, Sicherung). Warnung, Tipp und Auswahl müssen denselben Wert nennen, siehe `test/passend.test.js`.
 - `src/parts`: Katalog und Zeichnungen. `src/projects`: 22 Projekte.
 - `src/lexikon`: Texte und Bilder zum Nachschlagen.
 - `src/ui`: Werkbank, Stromansicht (`flow.js`), Bewegung und Hinweis dazu (`strom.js`), Oszilloskop (`code.js`), Messwerte als Text (`werte.js`).

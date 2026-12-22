@@ -6,6 +6,7 @@ import { CATALOG, pinNames, si, nextR } from '../parts/catalog.js';
 import { LED, UNO_IO, UNO_IDX } from '../core/elements.js';
 import { autoPlace } from '../core/place.js';
 import { byId, remove, flip, isWire, freeIn, setEnd, sockets, occupancy, ends } from '../core/edit.js';
+import { ledWert, passend } from './passend.js';
 import { DEFAULT_CODE } from '../core/build.js';
 import { key, dist } from '../core/geom.js';
 
@@ -86,7 +87,9 @@ export function advise({ c, sim, codeError, sound }) {
   // LED ohne Vorwiderstand
   for (const p of c.parts) {
     if (p.type !== 'led' || done.has(p.id)) continue; const stop = (n) => wall(n), A = k.reach(k.net(p, 0), new Set([p.id]), stop, true), B = k.reach(k.net(p, 1), new Set([p.id]), stop, true); const m = LED[p.props.color] || LED.rot;
-    if (!any(A, srcAll) || !any(B, GND)) { const I = pk(p), r = c.parts.filter((q) => q.type === 'resistor' && Math.abs(pk(q) - I) < 0.03 * I + 1e-6)[0]; if (I > 0.0225 && !sim.states.get(p.id)?.broken) { const V = u ? 5 : k.source?.props.v || 5; push(`stark-${p.id}`, I > 0.032 ? 'fehler' : 'warnung', `Die LED bekommt ${si(I, 'A', 2)}`, 'Übliche LEDs vertragen dauerhaft höchstens 20 mA. Ein größerer Widerstand schont sie, der Unterschied in der Helligkeit fällt kaum auf.', { targets: [p.id, r?.id].filter(Boolean), lex: 'ohm', fixes: r ? [safe(`${si(nextR(r.props.r * I / 0.015), 'Ω')} einsetzen`, (kk) => { P(kk, r).props.r = nextR(r.props.r * I / 0.015); return [r.id]; })] : [] }); void V; } continue; }
+    if (!any(A, srcAll) || !any(B, GND)) { const I = pk(p), r = c.parts.filter((q) => q.type === 'resistor' && Math.abs(pk(q) - I) < 0.03 * I + 1e-6)[0]; if (I > 0.0225 && !sim.states.get(p.id)?.broken) { const lw = ledWert(c, p, k), neu = r && (lw?.teil === r ? lw.r : nextR(r.props.r * I / 0.015)); push(`stark-${p.id}`, I > 0.032 ? 'fehler' : 'warnung', `Die LED bekommt ${si(I, 'A', 2)}`, 'Übliche LEDs vertragen dauerhaft höchstens 20 mA. Ein größerer Widerstand schont sie, der Unterschied in der Helligkeit fällt kaum auf.', { targets: [p.id, r?.id].filter(Boolean), lex: 'ohm', fixes: r ? [safe(`${si(neu, 'Ω')} einsetzen`, (kk) => { P(kk, r).props.r = neu; return [r.id]; })] : [] }); }
+      else if (!sim.states.get(p.id)?.broken) { const lw = ledWert(c, p, k); if (lw?.teil && lw.i < 0.0015) push(`schwach-${p.id}`, 'tipp', 'Die LED leuchtet nur schwach', `Mit ${si(lw.teil.props.r, 'Ω')} fließen höchstens ${si(lw.i, 'A', 2)}. Mit ${si(lw.r, 'Ω')} wird sie hell und bleibt unter 20 mA.`, { targets: [p.id, lw.teil.id], lex: 'ohm', fixes: [safe(`${si(lw.r, 'Ω')} einsetzen`, (kk) => { P(kk, lw.teil).props.r = lw.r; return [lw.teil.id]; })] }); }
+      continue; }
     done.add(p.id); const V = u && !k.source ? 5 : [...A].some((n) => k.source && n === k.net(k.source, 0)) ? k.source.props.v : 5, others = c.parts.filter((q) => q.type === 'led' && q !== p && [k.net(q, 0), k.net(q, 1)].some((n) => A.has(n) || B.has(n))).length, r = ledR(Math.max(V - others * m.vf, m.vf + 0.3), m.vf);
     if (V <= m.vf + 0.2 || (k.source && !u && k.source.props.ri > 10 && V < 3.2)) continue;
     push(`rled-${p.id}`, 'fehler', 'Der LED fehlt ein Vorwiderstand', `Eine LED begrenzt den Strom nicht selbst. Bei ${si(V, 'V')} fließt viel zu viel und sie brennt durch. Mit ${si(r, 'Ω')} sind es rund ${si((V - m.vf) / r, 'A', 2)}.`, { targets: [p.id], lex: 'led', fixes: [safe(`Widerstand mit ${si(r, 'Ω')} einsetzen`, (kk, cc) => { const x = insertR(kk, P(kk, p), r); return [x.id]; }, { heal: [p.id] })] });
@@ -128,6 +131,8 @@ export function advise({ c, sim, codeError, sound }) {
   if (!out.some((x) => x.level === 'fehler' || x.level === 'warnung')) ideas({ c, k, u, sim, sound, push, safe, P });
   return out.slice(0, 6);
 }
+// Passender Wert für das ausgewählte Teil
+export const wertFuer = (c, id) => passend(c, id, { strom: pk, setzR: (cc, i, r) => [insertR(new Kit(cc), byId(cc, i), r).id] });
 const pinModeRe = (code, pin) => { const s = code || '', n = num(pin); const v = s.match(new RegExp(`(?:const\\s+)?(?:int|byte)\\s+(\\w+)\\s*=\\s*${n}\\s*;`)) || s.match(new RegExp(`#define\\s+(\\w+)\\s+${n}\\b`)); const re = new RegExp(`pinMode\\s*\\(\\s*(?:${n}${v ? `|${v[1]}` : ''})\\s*,\\s*INPUT\\s*\\)`); return re.test(s) ? re : null; };
 
 // Widerstand in den Stromweg einer LED einbauen: das Kabel rückt ein paar Reihen weiter

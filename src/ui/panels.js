@@ -11,7 +11,7 @@ import { arm, armed, dragIn, disarm, zoomAt, fit, delSel, copySel, turnSel, flip
 import { netText, curText, dropText, wireText, alternating } from './werte.js';
 import { showTab, drawer, gotoLine } from './code.js';
 import { setSound } from './sound.js';
-import { advise } from '../advisor/index.js';
+import { advise, wertFuer } from '../advisor/index.js';
 import { autoPlace } from '../core/place.js';
 import { explain } from './explain.js';
 import { lage } from './strom.js';
@@ -65,10 +65,24 @@ export function placeAuto(type, props) {
 
 // ---------- Rechte Spalte ----------
 let side, list = [], sig = '', insSig = '';
+// Was eingeklappt ist, merkt sich der Browser. Die Vorschläge öffnen sich nur von selbst, wenn etwas fehlt.
+const klapp = { zu: false, wert: false }; let offen = false, noetig = true;
+try { Object.assign(klapp, JSON.parse(localStorage.getItem('voltagee-klapp') || '{}')); } catch { /* gesperrt */ }
+const merken = () => { try { localStorage.setItem('voltagee-klapp', JSON.stringify(klapp)); } catch { /* gesperrt */ } };
+const schmal = matchMedia('(max-width: 899px)'); // am Handy klappt schon das ganze Blatt auf und zu
+const istOffen = () => schmal.matches || offen || (noetig && !klapp.zu);
+function klappen() { const auf = istOffen(), b = $('.adv .falt'); $('.adv').classList.toggle('zu', !auf); b.setAttribute('aria-expanded', auf); b.disabled = schmal.matches; if (!auf) { showGhost(null); aim([]); } }
+function werte() { // Passender Wert für das ausgewählte Teil
+  const box = $('.ins .rat'); if (!box) return; const o = app.sel.size === 1 && byId(app.c, [...app.sel][0]), w = o && !isWire(o) ? wertFuer(app.c, o.id) : null; box.hidden = !w; box.__w = w; if (!w) return;
+  const h = `<p><strong>${w.kopf}</strong></p><p>${w.text}</p>${w.formel ? `<p class="fo">${w.formel}</p>` : ''}${w.dazu ? `<p>${w.dazu}</p>` : ''}${w.fix ? `<button class="btn sm pri" data-i="wert">${w.fix.label}</button>` : ''}`.replace(/(\d) (?=[kMmµ]?[ΩAVW]\b|[kM]?Ω)/g, '$1\u00a0');
+  $('summary span', box).textContent = w.frage; const d = $('.rt', box); if (d.__h !== h) { d.__h = h; d.innerHTML = h; }
+}
 const LV = { fehler: ['warning-octagon', 'Das verhindert, dass es funktioniert'], warnung: ['warning', 'Achtung'], tipp: ['lightbulb', 'Besser so'], idee: ['sparkle', 'Als Nächstes'] };
 export function initSide() {
   side = $('.side');
-  side.innerHTML = `<div class="ins"></div><div class="guide" hidden></div><div class="adv"><div class="advhead"><h2></h2><button class="ib close" data-close aria-label="Schließen">${icon('x')}</button></div><div class="advlist"></div></div><div class="lesen" hidden></div>`;
+  side.innerHTML = `<div class="ins"></div><div class="guide" hidden></div><div class="adv"><div class="advhead"><h2><button class="falt" aria-expanded="true" aria-controls="advlist"><span></span>${icon('caret-down')}</button></h2><button class="ib close" data-close aria-label="Schließen">${icon('x')}</button></div><div class="advlist" id="advlist"></div></div><div class="lesen" hidden></div>`;
+  schmal.addEventListener('change', klappen);
+  $('.adv .falt').onclick = () => { if (istOffen()) { offen = false; if (noetig) klapp.zu = true; } else { klapp.zu = false; offen = !noetig; } merken(); klappen(); };
   $('.advlist').addEventListener('click', (e) => {
     const a = e.target.closest('[data-adv]'); if (!a) return; const it = list.find((x) => x.id === a.dataset.adv), f = e.target.closest('[data-fix]'); if (!it) return;
     if (f) { const fx = it.fixes[+f.dataset.fix]; showGhost(null); aim([]); if (fx.act) { fx.act({ sound: () => { setSound(true); bar(); }, view: (v) => { location.hash = `#/${v}`; }, code: (n) => (n ? gotoLine(n) : showTab('code')), scope: () => showTab('scope') }); refresh(true); return; } const code = app.c.code; let ids; commit((c) => { ids = fx.run(c); }); if (app.c.code !== code) { app.codeError = app.sim.setCode(app.c.code); emit('code'); emit('compiled'); } select(Array.isArray(ids) ? ids.filter((i) => byId(app.c, i)) : []); fx.done && toast(fx.done); refresh(true); emit('built'); }
@@ -86,9 +100,10 @@ function layout() {
 }
 export function refresh(force) {
   if (app.view === 'nachschlagen') return; if (app.guide) { guideTick(); }
-  list = advise(app); const s = JSON.stringify(list.map((x) => [x.id, x.level, x.title, x.text, x.fixes?.map((f) => f.label)])); if (s === sig && !force) return; if (s === sig) return; sig = s;
+  list = advise(app); const s = JSON.stringify(list.map((x) => [x.id, x.level, x.title, x.text, x.fixes?.map((f) => f.label)])); werte(); if (s === sig) return; sig = s;
   const bad = list.some((x) => x.level === 'fehler'), warn = list.some((x) => x.level === 'warnung'), idle = !app.c.parts.length;
-  $('.adv h2').textContent = idle ? 'So fängst du an' : bad ? 'Das fehlt noch' : warn ? 'Das solltest du ändern' : 'Funktioniert. Das passt dazu';
+  noetig = bad || warn || idle; if (noetig) offen = false; klappen();
+  $('.adv h2 span').textContent = idle ? 'So fängst du an' : bad ? 'Das fehlt noch' : warn ? 'Das solltest du ändern' : 'Funktioniert. Das passt dazu';
   $('.advlist').innerHTML = list.map((x) => `<article class="ad ${x.level}" data-adv="${esc(x.id)}"><h3>${icon(LV[x.level][0])}<span>${x.title}</span></h3><p>${x.text}</p><div class="fx">${(x.fixes || []).map((f, i) => `<button class="btn${i || x.level === 'idee' ? '' : ' pri'}" data-fix="${i}">${f.label}</button>`).join('')}${x.lex ? `<a href="#/nachschlagen/${x.lex}">Warum ist das so?</a>` : ''}</div></article>`).join('') || (idle ? '<p class="calm">Sobald etwas auf der Werkbank liegt, steht hier, was noch fehlt und wie du es mit einem Klick ergänzt.</p>' : '') || '<p class="calm">Alles in Ordnung. Schalte auf „Strom“ und sieh zu, was in der Schaltung passiert.</p>';
   document.documentElement.classList.toggle('needs-help', bad || warn); emit('advice', list);
 }
@@ -111,9 +126,10 @@ function inspector(force) {
   if (isWire(o)) { box.innerHTML = `<div class="ih"><h2>Kabel</h2><button class="ib" data-i="none" aria-label="Auswahl aufheben">${icon('x')}</button></div>${edit ? `<div class="cols" role="group" aria-label="Kabelfarbe">${Object.entries(WIRE).filter(([k]) => k !== 'braun' && k !== 'grau').map(([k, v]) => `<button data-col="${k}" style="--c:${v}" aria-label="${k.replace('ue', 'ü').replace('weiss', 'weiß')}" aria-pressed="${o.color === k}"></button>`).join('')}</div>` : ''}<dl class="live"></dl>${edit ? `<div class="ia">${o.bend ? act('unbend', 'path', 'Gerade ziehen') : ''}${act('del', 'trash', 'Löschen')}</div>` : ''}`; live(); return; }
   const c = CATALOG[o.type], sh = SHAPE[o.type];
   box.innerHTML = `<div class="ih"><h2>${c.name}</h2><button class="ib" data-i="none" aria-label="Auswahl aufheben">${icon('x')}</button></div><p>${c.info} <a href="#/nachschlagen/${c.lex}">Nachschlagen</a></p>
-  ${c.fields ? `<div class="flds">${c.fields.map((f) => field(o, f)).join('')}</div>` : ''}<p class="say" role="status"></p><dl class="live"></dl>
+  ${c.fields ? `<div class="flds">${c.fields.map((f) => field(o, f)).join('')}</div>` : ''}${edit ? `<details class="rat" hidden${klapp.wert ? ' open' : ''}><summary><span></span>${icon('caret-down')}</summary><div class="rt"></div></details>` : ''}<p class="say" role="status"></p><dl class="live"></dl>
   ${edit ? `<div class="ia">${o.type === 'uno' ? act('code', 'code', 'Code öffnen') : ''}${sh.norot || o.type === 'board' ? '' : act('turn', 'arrow-clockwise', 'Drehen')}${sh.kind === 'ends' && !['resistor', 'coil', 'kerko', 'ldr', 'ntc', 'fuse', 'piezo'].includes(o.type) ? act('flip', 'caret-right', 'Umpolen') : ''}${o.type === 'uno' ? '' : act('copy', 'copy-simple', 'Verdoppeln')}${act('del', 'trash', 'Löschen')}</div>` : ''}`;
-  live();
+  const rat = $('.rat', box); if (rat) rat.ontoggle = () => { if (klapp.wert !== rat.open) { klapp.wert = rat.open; merken(); } };
+  werte(); live();
 }
 export function live() {
   const box = $('.ins'), dl = $('.live', box); if (!dl || app.sel.size !== 1) return; const o = byId(app.c, [...app.sel][0]), { sim } = app; if (!o || !sim.vMean) return; let rows = [];
@@ -132,6 +148,7 @@ function insClick(e) {
   if (b.dataset.col) { commit((c) => { byId(c, id).color = b.dataset.col; }); insSig = ''; inspector(); }
   if (a === 'none') select([]); if (a === 'del') delSel(); if (a === 'copy') copySel(); if (a === 'turn') turnSel(); if (a === 'flip') flipSel(); if (a === 'code') showTab('code'); if (a === 'unbend') commit((c) => { delete byId(c, id).bend; });
   if (a === 'heal') { heal(id); }
+  if (a === 'wert') { const f = $('.ins .rat').__w?.fix; if (!f) return; let ids; commit((c) => { ids = f.run(c); }); for (const x of f.heal || []) app.sim.states.delete(x); if (f.heal) changed(); insSig = ''; select(byId(app.c, id) ? [id] : ids); inspector(); refresh(true); emit('built'); toast('Eingesetzt'); }
 }
 export function heal(id) { app.sim.states.delete(id); changed(); insSig = ''; inspector(); refresh(true); }
 let gest = false;
