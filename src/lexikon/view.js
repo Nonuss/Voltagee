@@ -17,7 +17,7 @@ const OWN = new Set(['ladung', 'strom', 'halbleiter', 'induktion', 'siebensegmen
 const NIL = new Proxy({}, { get: (_, k) => (k === 'createRadialGradient' || k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : () => {}), set: () => true });
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 let box, live = [], cur;
-const frm = (s) => s.replace(/\{([UIRP])\}/g, (_, k) => `<var class="${k.toLowerCase()}">${k}</var>`);
+const frm = (s) => s.replace(/(\d) (?=[a-zA-ZµΩ°%])/g, '$1\u00a0').replace(/\{([UIRP])\}/g, (_, k) => `<var class="${k.toLowerCase()}">${k}</var>`);
 const low = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 class Figure {
@@ -49,7 +49,7 @@ function controls(fig, host) {
   fig.syncCtl = () => (fig.sws || []).forEach(([k, el]) => (el.checked = fig.v[k]));
 }
 const clear = () => { live.forEach((f) => f.end()); live = []; };
-const nav = (id) => `<nav class="bnav" aria-label="Begriffe"><label class="bs">${icon('magnifying-glass')}<input type="search" placeholder="Begriff suchen" aria-label="Begriff suchen"></label>${GROUPS.map(([g, t]) => `<section><h3>${t}</h3><ul>${Object.keys(TITLES).filter((k) => TX[k].g === g).map((k) => `<li data-q="${low(`${titleOf(k)} ${k} ${TX[k].kern}`)}"><a href="#/nachschlagen/${k}"${k === id ? ' aria-current="page"' : ''}>${titleOf(k)}</a></li>`).join('')}</ul></section>`).join('')}<p class="none" hidden>Dazu gibt es keinen Eintrag. Versuch ein kürzeres Wort.</p></nav>`;
+const nav = (id) => `<nav class="bnav" aria-label="Begriffe"><label class="bs">${icon('magnifying-glass')}<input type="search" placeholder="Begriff suchen" aria-label="Begriff suchen"></label>${GROUPS.map(([g, t]) => `<section><h3>${t}</h3><ul>${Object.keys(TITLES).filter((k) => TX[k].g === g).map((k) => `<li data-q="${low(`${titleOf(k)} ${k} ${TX[k].kern}`)}"><a href="#/nachschlagen/${k}"${k === id ? ' aria-current="page"' : ''}>${titleOf(k)}</a></li>`).join('')}</ul></section>`).join('')}<p class="none" hidden>Dazu gibt es keinen Eintrag. Versuch ein kürzeres Wort.</p><p class="legal"><a href="https://scirostudios.com/impressum.html">Impressum</a> <a href="./datenschutz.html">Datenschutz</a></p></nav>`;
 
 function entry(id) {
   const e = TX[id], f = BILDER[id], p = e.pro && project(e.pro);

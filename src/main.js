@@ -8,6 +8,7 @@ import { initCode, tickCode, picking, probeAt } from './ui/code.js';
 import { initBar, initShelf, initSide, initHud, initEmpty, refresh, tickSide, toggleRun, sheet } from './ui/panels.js';
 import { tickSound } from './ui/sound.js';
 import { startCircuit } from './projects/index.js';
+import { TITLES } from './lexikon/titles.js';
 import { initBook, showBook, tickBook } from './lexikon/view.js';
 
 const $ = (s) => document.querySelector(s), doc = document.documentElement;
@@ -19,7 +20,7 @@ async function route() {
   if (h.startsWith('#a=')) { try { const r = await unpackLink(h.slice(3)); history.replaceState(null, '', '#/bauen'); open(r.c, r.title); toast('Geteilter Aufbau geöffnet.'); } catch { history.replaceState(null, '', '#/bauen'); toast('Der Link ist beschädigt und lässt sich nicht öffnen.'); } }
   const m = location.hash.match(/^#\/(bauen|strom|nachschlagen)(?:\/([\w-]+))?/), v = m ? m[1] : 'bauen';
   doc.dataset.view = v; const book = v === 'nachschlagen'; $('.bench').hidden = book; $('.book').hidden = !book; $('.dock').hidden = book;
-  document.title = { bauen: 'Voltagee: Stromkreise bauen und den Strom sehen', strom: 'Strom sehen | Voltagee', nachschlagen: 'Nachschlagen | Voltagee' }[v];
+  document.title = { bauen: 'Voltagee: Stromkreise bauen und den Strom sehen', strom: 'Strom sehen | Voltagee', nachschlagen: `${TITLES[m?.[2]] || 'Nachschlagen'} | Voltagee` }[v];
   $('meta[name=theme-color]').content = v === 'strom' ? '#0D1412' : v === 'bauen' ? '#D5DDD9' : '#F4F7F5';
   const ch = app.view !== v; app.view = v; if (ch) emit('view'); if (book) showBook(m[2]);
 }

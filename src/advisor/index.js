@@ -9,6 +9,8 @@ import { byId, remove, flip, isWire, freeIn, setEnd, sockets, occupancy, ends } 
 import { DEFAULT_CODE } from '../core/build.js';
 import { key, dist } from '../core/geom.js';
 
+// Meldungen können Text aus fremdem Code enthalten
+const plain = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const name = (p) => CATALOG[p.type].name, blank = (code) => !code?.trim() || code.replace(/\/\/[^\n]*|\s/g, '') === DEFAULT_CODE.replace(/\/\/[^\n]*|\s/g, '');
 const THE = { led: 'die LED', rgb: 'die RGB-LED', seg7: 'die Anzeige', lcd: 'das Display', lamp: 'die Lampe', buzzer: 'den Summer', piezo: 'den Lautsprecher', motor: 'den Motor', servo: 'den Servo', button: 'den Taster', slide: 'den Schalter', relay: 'das Relais', pot: 'das Potentiometer', ldr: 'den Lichtsensor', ntc: 'den Temperaturfühler', tmp36: 'den Temperatursensor', sonar: 'den Ultraschallsensor', elko: 'den Elko', kerko: 'den Kondensator', resistor: 'den Widerstand', coil: 'die Spule', diode: 'die Diode', zener: 'die Zenerdiode', npn: 'den Transistor', pnp: 'den Transistor', mosfet: 'den MOSFET', ne555: 'den NE555', trafo: 'den Transformator', meter: 'das Multimeter', fuse: 'die Sicherung', battery: 'die Batterie', lab: 'das Netzgerät', ac: 'die Wechselspannung' };
 const HOW = {
@@ -30,8 +32,8 @@ export function advise({ c, sim, codeError, sound }) {
   const withCode = (label, f) => safe(label, (kk, cc) => { const auto = blank(cc.code) || cc.auto === cc.code; const r = f(kk, cc); if (auto || !usedPins(new Kit(cc)).every(({ pin }) => mentions(cc.code, pin))) { if (program(cc)) cc.auto = cc.code; } return r; });
 
   // Programm
-  if (u && codeError) push('code', 'fehler', `Fehler im Code, Zeile ${codeError.line}`, codeError.msg, { fixes: [{ label: 'Zeile zeigen', act: (a) => a.code(codeError.line) }] });
-  else if (u && sim.uno.halted) push('halt', 'fehler', 'Das Programm ist stehen geblieben', `Zeile ${sim.uno.halted.line}: ${sim.uno.halted.msg}`, { fixes: [{ label: 'Zeile zeigen', act: (a) => a.code(sim.uno.halted.line) }] });
+  if (u && codeError) push('code', 'fehler', `Fehler im Code, Zeile ${codeError.line}`, plain(codeError.msg), { fixes: [{ label: 'Zeile zeigen', act: (a) => a.code(codeError.line) }] });
+  else if (u && sim.uno.halted) push('halt', 'fehler', 'Das Programm ist stehen geblieben', `Zeile ${sim.uno.halted.line}: ${plain(sim.uno.halted.msg)}`, { fixes: [{ label: 'Zeile zeigen', act: (a) => a.code(sim.uno.halted.line) }] });
 
   // Quelle
   const real = c.parts.filter((p) => p.type !== 'board');

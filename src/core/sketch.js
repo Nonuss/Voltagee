@@ -2,7 +2,7 @@
 // Wichtig: int hat 16 Bit, long 32 Bit, float 32 Bit, Division ganzer Zahlen schneidet ab.
 
 export class SketchError extends Error {
-  constructor(msg, line) { super(msg); this.line = line; }
+  constructor(msg, line) { super(msg); this.name = 'SketchError'; this.line = line; }
 }
 
 const TYPES = {
@@ -130,6 +130,8 @@ const wrap = (js, ty) => ({
   i16: `((${js})<<16>>16)`, u16: `((${js})&65535)`, i32: `((${js})|0)`, u32: `((${js})>>>0)`, u8: `((${js})&255)`,
   i8: `((${js})<<24>>24)`, char: `((${js})<<24>>24)`, bool: `((${js})?1:0)`, f: `Math.fround(${js})`,
 }[ty] || js);
+// Ohne Prototyp, damit Namen wie constructor im Code nie ein Treffer sind
+for (const o of [TYPES, SIZE, LIBS, CONSTS, FUNCS, METHODS, ...Object.values(METHODS)]) Object.setPrototypeOf(o, null);
 const isNum = (t) => t in SIZE;
 const isInt = (t) => isNum(t) && t !== 'f';
 const promote = (t) => (['u8', 'i8', 'char', 'bool'].includes(t) ? 'i16' : t);
