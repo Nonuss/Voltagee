@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#D5DDD9;--mat:#D5DDD9;font-family:sans-serif}.leg{fill:none;stroke:#8f999d;stroke-width:3.4;stroke-linecap:round}.leg-hi{fill:none;stroke:#e6ebec;stroke-width:1.2;stroke-linecap:round}.cap{transform-box:fill-box;transform-origin:center}</style>
+<svg id="s" width="1800" height="1500" viewBox="-440 -80 3000 2500"></svg>
+<script type="module">
+import { DEFS, EXTRA_DEFS, drawPart, wireSvg } from '/src/parts/draw.js';
+import { Builder, makePart } from '/src/core/build.js';
+import { wireCurve } from '/src/core/geom.js';
+const b = new Builder(); b.uno(1, 0); b.board('400', 1, 26);
+const c=b.c;
+b.part('resistor',{r:220},'d5','d9'); b.part('led',{color:'rot'},'e12','e13'); b.part('led',{color:'gruen'},'a16','a15'); b.part('elko',{},'e18','e19'); b.part('kerko',{},'d21','d23'); b.part('ldr',{},'e25','e26'); b.part('ntc',{},'e28','e29');
+b.part('button',{},'e2'); b.part('diode',{},'i2','i6'); b.part('zener',{},'i8','i12'); b.part('coil',{},'i14','i18'); b.part('npn',{},'g21'); b.part('ne555',{},'f25'); 
+b.wire('D13','j3','gelb'); b.wire('GND2','-o3','schwarz'); b.wire('5V','+o5','rot');
+let x=34;const add=(t,x,y,p)=>c.parts.push(makePart(t,x,y,p));
+add('battery',40,6,{v:9,ri:1.7});add('battery',50,6,{v:6,ri:.6});add('battery',60,6,{v:3,ri:15});add('lab',74,6);add('ac',90,6);add('motor',42,24);add('lamp',56,24);add('servo',70,24);add('meter',86,24);
+add('sonar',44,44);add('lcd',70,48);add('relay',90,50);add('rgb',40,58);add('seg7',48,58);add('pot',60,58);add('slide',70,58);add('mosfet',78,58);add('tmp36',86,58);add('trafo',92,58);add('fuse',40,68);add('buzzer',54,70);add('piezo',62,70);add('resistor',70,70,{r:10000});add('pnp',80,70);
+const svg=document.getElementById('s');
+svg.innerHTML=`<defs>${DEFS}${EXTRA_DEFS}</defs>`+c.parts.map(p=>`<g>${drawPart(p)}</g>`).join('')+c.wires.map(w=>wireSvg(wireCurve(w),w.color)).join('');
+</script>

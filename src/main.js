@@ -1,0 +1,60 @@
+import '@fontsource-variable/schibsted-grotesk';
+import '@fontsource-variable/martian-mono';
+import './styles/app.css';
+import { app, on, emit, loadSaved, open, undo, redo, unpackLink, toast, select } from './ui/app.js';
+import { initStage, updateParts, keys, fit, view } from './ui/stage.js';
+import { initFlow, drawFlow, clearFlow } from './ui/flow.js';
+import { initCode, tickCode, picking, probeAt } from './ui/code.js';
+import { initBar, initShelf, initSide, initHud, initEmpty, refresh, tickSide, toggleRun, sheet } from './ui/panels.js';
+import { tickSound } from './ui/sound.js';
+import { startCircuit } from './projects/index.js';
+import { initBook, showBook, tickBook } from './lexikon/view.js';
+
+const $ = (s) => document.querySelector(s), doc = document.documentElement;
+initStage($('#stage')); initFlow($('.flow')); initBar(); initShelf(); initSide(); initHud(); initCode($('.drawer')); initEmpty(); initBook($('.book'));
+
+// ---------- Ansichten über die Adresse ----------
+async function route() {
+  const h = location.hash;
+  if (h.startsWith('#a=')) { try { const r = await unpackLink(h.slice(3)); history.replaceState(null, '', '#/bauen'); open(r.c, r.title); toast('Geteilter Aufbau geöffnet.'); } catch { history.replaceState(null, '', '#/bauen'); toast('Der Link ist beschädigt und lässt sich nicht öffnen.'); } }
+  const m = location.hash.match(/^#\/(bauen|strom|nachschlagen)(?:\/([\w-]+))?/), v = m ? m[1] : 'bauen';
+  doc.dataset.view = v; const book = v === 'nachschlagen'; $('.bench').hidden = book; $('.book').hidden = !book; $('.dock').hidden = book;
+  document.title = { bauen: 'Voltagee: Stromkreise bauen und den Strom sehen', strom: 'Strom sehen | Voltagee', nachschlagen: 'Nachschlagen | Voltagee' }[v];
+  $('meta[name=theme-color]').content = v === 'strom' ? '#0D1412' : v === 'bauen' ? '#D5DDD9' : '#F4F7F5';
+  const ch = app.view !== v; app.view = v; if (ch) emit('view'); if (book) showBook(m[2]);
+}
+addEventListener('hashchange', route);
+
+addEventListener('keydown', (e) => {
+  if (e.defaultPrevented || e.target.closest?.('input, textarea, select, dialog')) return; if (app.view === 'nachschlagen') return;
+  const k = e.key.toLowerCase();
+  if ((e.metaKey || e.ctrlKey) && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if ((e.metaKey || e.ctrlKey) && k === 'y') { e.preventDefault(); redo(); return; }
+  if (e.key === ' ' && !e.target.closest?.('button, a')) { e.preventDefault(); toggleRun(); return; }
+  if (k === 'f' && !e.metaKey && !e.ctrlKey) { fit(); return; }
+  if (!e.target.closest?.('button, a') || ['Escape'].includes(e.key) || e.target.closest('.stage')) if (keys(e)) e.preventDefault();
+});
+$('#stage').addEventListener('pointerdown', () => sheet(''), true);
+$('#stage').addEventListener('click', (e) => { void e; });
+on('fit', () => fit()); on('probe', (p) => probeAt(p.x, p.y, p.name));
+on('pick', (p) => $('#stage').classList.toggle('picking', !!p));
+
+// ---------- Start ----------
+if (!location.hash.startsWith('#a=')) { const s = loadSaved(); if (s && s.c.parts.length) open(s.c, s.title); else open(startCircuit(), 'Erste LED'); app.undo.length = 0; }
+route().then(() => { if (!app.c.parts.length && !app.undo.length) open(startCircuit()); });
+
+// ---------- Takt ----------
+let last = performance.now(), n = 0, dark = false;
+app.load = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; n++;
+  if (app.view !== 'nachschlagen') {
+    if (app.running && app.c.parts.length) { const want = dt * app.speed, did = app.sim.advance(want, 10); app.load += ((want > 0 ? did / want : 1) - app.load) * 0.05; }
+    updateParts();
+    if (app.view === 'strom') { drawFlow(dt); dark = true; } else if (dark) { clearFlow(); dark = false; }
+    tickCode(); if (n % 6 === 0) tickSide(); if (n % 24 === 0) refresh();
+  } else tickBook(dt);
+  tickSound(); requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+if (import.meta.env.DEV) Object.assign(window, { app, view, select, probeAt, picking });

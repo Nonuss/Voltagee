@@ -138,7 +138,7 @@ export class Sim {
         for (let k = 0; k < e.i.length; k++) { e.sum[k] += e.i[k] * dt; e.sq[k] += e.i[k] * e.i[k] * dt; }
       }
       for (let i = 0; i < this.vSum.length; i++) this.vSum[i] += this.volt(i) * dt;
-      this.t += dt; this.wSum += dt; this.steps++;
+      this.t += dt; this.wSum += dt; this.steps++; if (this.probe) this.probe(this);
       this.moving = S.moving;
       this.trapOk = this.event ? 0 : (this.trapOk || 0) + 1;
       this.dt = this.event ? this.restart() : Math.min(1, dt * (err > 0 ? Math.min(this.reactive ? 2.5 : 20, 0.9 / Math.sqrt(err)) : this.reactive ? 2.5 : 1000));

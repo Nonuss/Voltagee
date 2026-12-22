@@ -30,7 +30,7 @@ const FUNCS = {
   millis: ['u32', [0]], micros: ['u32', [0]], random: ['i32', [1, 2]], randomSeed: ['void', [1]],
   map: ['i32', [5]], pow: ['f', [2]], sqrt: ['f', [1]], sin: ['f', [1]], cos: ['f', [1]], tan: ['f', [1]],
   exp: ['f', [1]], log: ['f', [1]], log10: ['f', [1]], floor: ['f', [1]], ceil: ['f', [1]], fabs: ['f', [1]],
-  round: ['i32', [1]], isDigit: ['bool', [1]], isAlpha: ['bool', [1]],
+  round: ['i32', [1]], isDigit: ['bool', [1]], isAlpha: ['bool', [1]], bitRead: ['i16', [2]], bit: ['i32', [1]],
 };
 const METHODS = {
   Serial: {

@@ -168,6 +168,7 @@ export class Uno {
   pow(a, b) { return a ** b; } sqrt(x) { return Math.sqrt(x); } sin(x) { return Math.sin(x); } cos(x) { return Math.cos(x); } tan(x) { return Math.tan(x); }
   exp(x) { return Math.exp(x); } log(x) { return Math.log(x); } log10(x) { return Math.log10(x); }
   floor(x) { return Math.floor(x); } ceil(x) { return Math.ceil(x); } fabs(x) { return Math.abs(x); }
+  bitRead(x, n) { return (x >>> n) & 1; } bit(n) { return 1 << n; }
   round(x) { return trunc32(x >= 0 ? x + 0.5 : x - 0.5); }
   isDigit(c) { return c >= 48 && c <= 57 ? 1 : 0; } isAlpha(c) { return (c >= 65 && c <= 90) || (c >= 97 && c <= 122) ? 1 : 0; }
 

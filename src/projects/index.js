@@ -1,0 +1,2 @@
+import { Builder } from '../core/build.js';
+export function startCircuit() { const b = new Builder(); b.board(); b.uno(); b.part('led', { color: 'rot' }, 'c10', 'c11'); b.wire('D13', 'a10', 'gelb'); b.wire('GND2', '-o3', 'schwarz'); b.wire('-o9', 'a11', 'schwarz'); b.code('void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  digitalWrite(13, HIGH);\n  delay(500);\n  digitalWrite(13, LOW);\n  delay(500);\n}\n'); return b.c; }

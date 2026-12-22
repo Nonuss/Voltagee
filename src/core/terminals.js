@@ -1,5 +1,5 @@
 // Lage der Anschlüsse, ohne Zeichnung (auch für Tests nutzbar)
-import { rotate } from './geom.js';
+import { rotate, bez } from './geom.js';
 import { UNO_PINS, UNO_IDX } from './elements.js';
 
 const row = (n, d = 1) => Array.from({ length: n }, (_, i) => [i * d, 0]);
@@ -24,11 +24,14 @@ export const SHAPE = {
   relay: { kind: 'fixed', pins: row(5) },
   sonar: { kind: 'fixed', pins: row(4) }, lcd: { kind: 'fixed', pins: row(4) },
   trafo: { kind: 'fixed', pins: [[0, 0], [0, 4], [6, 0], [6, 4]] },
-  // Körpergröße in Rastern, Kabelabgänge am Körper, Standardlage der freien Enden
-  battery: { kind: 'leads', def: [[-1, 8], [2, 8]] },
-  lab: { kind: 'leads', def: [[3, 9], [6, 9]] }, ac: { kind: 'leads', def: [[3, 9], [6, 9]] },
-  motor: { kind: 'leads', def: [[-1, 6], [2, 6]] }, lamp: { kind: 'leads', def: [[-1, 5], [2, 5]] },
-  servo: { kind: 'leads', def: [[2, 8], [3, 8], [4, 8]] }, meter: { kind: 'leads', def: [[1, 12], [4, 12]] },
+  // Körper mit Kabeln: x,y ist die Mitte. size = Breite und Höhe, anchors = Kabelabgänge, dir = Richtung der Kabel
+  battery: { kind: 'leads', rot: 1, size: [6.4, 11], anchors: [[-1.4, -5.4], [1.4, -5.4]], dir: [0, -1], def: [[8, -1], [8, 1]] },
+  lab: { kind: 'leads', size: [13, 8.6], anchors: [[2.2, 2.6], [4.8, 2.6]], dir: [0, 1], def: [[2, 7], [5, 7]] },
+  ac: { kind: 'leads', size: [13, 8.6], anchors: [[2.2, 2.6], [4.8, 2.6]], dir: [0, 1], def: [[2, 7], [5, 7]] },
+  motor: { kind: 'leads', size: [9, 9], anchors: [[-1, 3.9], [1, 3.9]], dir: [0, 1], def: [[-1, 7], [1, 7]] },
+  lamp: { kind: 'leads', size: [4.4, 7], anchors: [[-1, 3.2], [1, 3.2]], dir: [0, 1], def: [[-1, 6], [1, 6]] },
+  servo: { kind: 'leads', size: [10, 9], anchors: [[-0.6, 4.3], [0, 4.3], [0.6, 4.3]], dir: [0, 1], def: [[-1, 8], [0, 8], [1, 8]] },
+  meter: { kind: 'leads', size: [8, 14], anchors: [[-1.6, 6], [1.6, 6]], dir: [0, 1], def: [[-2, 10], [2, 10]] },
 };
 export const kindOf = (type) => SHAPE[type].kind;
 export function terminals(p) {
@@ -39,3 +42,29 @@ export function terminals(p) {
 }
 // Taster: Klemmen 0 und 1 schalten; Elemente arbeiten mit den ersten Klemmen
 export const linksOf = (p) => SHAPE[p.type].links || [];
+
+// Mitte des Körpers bei Teilen mit zwei freien Beinen
+const STAND = { led: 2.55, ldr: 1.75, ntc: 1.7, elko: 2.6, kerko: 1.7, buzzer: 0, piezo: 0 };
+export function bodyCenter(p) {
+  const s = SHAPE[p.type];
+  if (s.kind === 'leads') return [p.x, p.y];
+  if (s.kind === 'ends') { const [a, b] = p.ends; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - (STAND[p.type] || 0)]; }
+  const t = terminals(p), n = t.length || 1;
+  const c = [t.reduce((q, v) => q + v[0], 0) / n, t.reduce((q, v) => q + v[1], 0) / n];
+  const up = { rgb: 2.6, npn: 1.7, pnp: 1.7, tmp36: 1.7, mosfet: 3.2, relay: 3.4, sonar: 3.6, lcd: 5.6, pot: 1.2 }[p.type] || 0;
+  const [dx, dy] = rotate(0, -up, p.rot); return [c[0] + dx, c[1] + dy];
+}
+export const isStand = (type) => (STAND[type] || 0) > 0;
+export function leadCurve(p, k) {
+  const s = SHAPE[p.type], [ax, ay] = rotate(...s.anchors[k], p.rot), [dx, dy] = rotate(...s.dir, p.rot);
+  const a = [p.x + ax, p.y + ay], e = p.ends[k], L = Math.hypot(e[0] - a[0], e[1] - a[1]), q = Math.min(5, 0.5 * L);
+  return [a, [a[0] + dx * q, a[1] + dy * q], [e[0] - dx * q * 0.35, e[1] - dy * q * 0.35 - (Math.abs(dy) < 0.5 ? 0 : 0)], e];
+}
+// Weg des Stroms von Anschluss k bis zur Mitte des Bauteils
+export function innerPath(p, k) {
+  const s = SHAPE[p.type], t = terminals(p)[k], c = bodyCenter(p);
+  if (s.kind === 'leads') { const q = leadCurve(p, k), out = []; for (let i = 0; i <= 14; i++) out.push(bez(q, 1 - i / 14)); out.push(c); return out; }
+  if (isStand(p.type)) { const sx = Math.sign(t[0] - c[0] || (k ? 1 : -1)) * 0.42; return [t, [c[0] + sx, c[1] + (STAND[p.type] > 2 ? 1.1 : 0.9)], [c[0] + sx, c[1]], c]; }
+  if (['npn', 'pnp', 'tmp36', 'rgb', 'mosfet', 'relay', 'sonar', 'lcd'].includes(p.type)) { const d = rotate(0, -0.9, p.rot); return [t, [t[0] + d[0], t[1] + d[1]], c]; }
+  return [t, c];
+}

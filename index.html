@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="de-AT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Voltagee: Stromkreise bauen und den Strom sehen</title>
+<meta name="description" content="Bau Schaltungen mit Arduino und Steckbrett im Browser, lass dir zeigen, was noch fehlt, und sieh zu, wie der Strom fließt.">
+<meta name="theme-color" content="#D5DDD9">
+<link rel="canonical" href="https://nonuss.github.io/Voltagee/">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./symbol-180.png">
+<link rel="manifest" href="./site.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Voltagee">
+<meta property="og:description" content="Schaltungen mit Arduino und Steckbrett bauen und zusehen, wie der Strom fließt.">
+<meta property="og:url" content="https://nonuss.github.io/Voltagee/">
+<meta property="og:image" content="https://nonuss.github.io/Voltagee/teilen.jpg">
+<meta property="og:locale" content="de_AT">
+<meta name="twitter:card" content="summary_large_image">
+<script>try{var v=location.hash;document.documentElement.dataset.view=v.indexOf('#/strom')===0?'strom':v.indexOf('#/nachschlagen')===0?'nachschlagen':'bauen'}catch(e){}</script>
+<script type="module" src="/src/main.js"></script>
+</head>
+<body>
+<a class="skip" href="#stage">Zur Werkbank springen</a>
+<header class="bar">
+  <a class="mark" href="#/bauen" aria-label="Voltagee, zur Werkbank"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M3 8h6l5 12 5-12h6" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="3.6" cy="8" r="2.6" fill="var(--acc)"/><circle cx="24.4" cy="8" r="2.6" fill="var(--acc)"/></svg><span>Voltagee</span></a>
+  <nav class="views" aria-label="Ansicht"></nav>
+  <div class="tools"></div>
+</header>
+<main class="bench" id="werkbank">
+  <aside class="shelf" aria-label="Bauteile"></aside>
+  <section class="stage" id="stage" tabindex="0" role="application" aria-label="Werkbank. Bauteile stehen auch als Liste neben der Werkbank.">
+    <canvas class="flow" aria-hidden="true"></canvas>
+    <div class="tip" hidden></div>
+    <div class="quick" hidden></div>
+    <div class="empty" hidden></div>
+    <div class="hud"></div>
+    <p class="hint" role="status" hidden></p>
+  </section>
+  <aside class="side" aria-label="Vorschläge und Werte"></aside>
+  <section class="drawer" aria-label="Code, serieller Monitor und Oszilloskop"></section>
+</main>
+<main class="book" id="nachschlagen" hidden></main>
+<nav class="dock" aria-label="Bereiche"></nav>
+<div class="toast" role="status" aria-live="polite" hidden></div>
+<dialog class="lib" aria-label="Projekte"></dialog>
+<dialog class="sheet" aria-label="Teilen und sichern"></dialog>
+<noscript><p class="noscript">Voltagee braucht JavaScript, um Schaltungen zu berechnen. Bitte schalte es im Browser ein.</p></noscript>
+</body>
+</html>
