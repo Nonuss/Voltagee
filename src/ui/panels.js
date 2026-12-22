@@ -80,7 +80,7 @@ export function initSide() {
   layout();
 }
 function layout() {
-  const st = app.view === 'strom'; $('.lesen').hidden = !st; $('.adv').hidden = st || !!app.guide; $('.guide').hidden = st || !app.guide; if (st) lesen(); if (app.guide) $('.guide').innerHTML = guideHtml(); inspector(true);
+  const st = app.view === 'strom'; document.documentElement.classList.toggle('guiding', !!app.guide && app.view === 'bauen'); $('.lesen').hidden = !st; $('.adv').hidden = st || !!app.guide; $('.guide').hidden = st || !app.guide; if (st) lesen(); if (app.guide) $('.guide').innerHTML = guideHtml(); inspector(true);
 }
 export function refresh(force) {
   if (app.view === 'nachschlagen') return; if (app.guide) { guideTick(); }

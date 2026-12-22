@@ -11,7 +11,7 @@ const LIE = { resistor: 13, diode: 13, zener: 13, coil: 13, fuse: 13, led: 12, l
 export function autoPlace(c, type, props) {
   const boards = c.parts.filter((p) => p.type === 'board'), k = SHAPE[type].kind, add = (p) => { c.parts.push(p); return p; }, b = bounds(c);
   if (type === 'board') { if (b.empty) return add(makePart(type, 0, 0, props)); return add(makePart(type, Math.round(boards[0]?.x ?? 1), Math.ceil(b.y + b.h + 3), props)); }
-  if (type === 'uno') { const h = boards[0]; return add(h ? makePart(type, h.x + 1, h.y - 25, props) : makePart(type, b.empty ? 0 : Math.ceil(b.x + b.w + 8), b.empty ? 0 : Math.round(b.y), props)); }
+  if (type === 'uno') { const h = boards[0]; return add(h ? makePart(type, h.x + 1, h.y + 23, props) : makePart(type, b.empty ? 0 : Math.ceil(b.x + b.w + 8), b.empty ? 0 : Math.round(b.y), props)); }
   if (k !== 'leads' && type !== 'trafo') {
     const used = usedSites(c), occ = occupancy(c), sock = sockets(c);
     for (const h of boards) {

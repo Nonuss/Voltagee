@@ -20,7 +20,7 @@ test('LED mit Vorwiderstand', () => {
   const s = free([['q', 'battery', { v: 5, ri: 0.01 }, A, C], ['r', 'resistor', { r: 150 }, A, B], ['l', 'led', { color: 'rot' }, B, C]]); run(s, 0.1);
   near(s.V('l'), 2.0, 0.01); near(s.I('l'), 0.02, 0.0002); near(s.V('r') + s.V('l'), 5, 0.001);
   const t = free([['q', 'battery', { v: 5, ri: 0.01 }, A, C], ['r', 'resistor', { r: 150 }, A, B], ['l', 'led', { color: 'rot' }, C, B]]); run(t, 0.1);
-  near(t.I('l'), 0, 1e-8, 'falsch herum'); 
+  near(t.I('l'), 0, 1e-7, 'falsch herum'); 
   const b = free([['q', 'battery', { v: 9, ri: 1.7 }, A, C], ['l', 'led', { color: 'rot' }, A, C]]); run(b, 1); assert.equal(b.st(b.id.l).broken, 'durchgebrannt');
 });
 test('RC lädt mit Zeitkonstante', () => {

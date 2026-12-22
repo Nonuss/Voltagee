@@ -26,6 +26,7 @@ export class Kit {
     const src = new Set(), gnd = new Set(), pins = new Map(), u = this.uno;
     if (u) UNO_PINS.forEach(([n], k) => { const t = this.net(u, k); if (/^GND/.test(n)) gnd.add(t); else if (/^(5V|3\.3V|VIN|IOREF)$/.test(n)) src.add(t); else if (/^[DA]\d+$/.test(n)) { src.add(t); if (!pins.has(t)) pins.set(t, n); } });
     for (const p of this.c.parts) if (['battery', 'lab', 'ac'].includes(p.type)) { src.add(this.net(p, 0)); gnd.add(this.net(p, 1)); }
+    for (const p of this.c.parts) { if (p.type === 'ne555') { src.add(this.net(p, 2)); gnd.add(this.net(p, 2)); } if (p.type === 'trafo') { src.add(this.net(p, 2)); gnd.add(this.net(p, 3)); } }
     return { src, gnd, pins };
   }
   partsAt(net) { return net < 0 ? [] : this.nl.nets[net].contacts.filter((x) => x.part).map((x) => ({ p: byId(this.c, x.part), k: x.term })); }
@@ -57,9 +58,9 @@ export class Kit {
   rail(kind) {
     const c = this.c, h = this.board(), sg = kind === 'gnd' ? '-' : '+', want = kind === 'gnd' ? this.srcNets().gnd : this.srcNets().plus;
     for (const s of [`${sg}o`, `${sg}u`]) for (const b of this.of('board')) if (want.has(this.nl.netAtSite(`${b.id}/${s}`))) return `${b.id}/${s}`;
-    const used = usedSites(c); const site = [`${sg}o`, `${sg}u`].map((s) => `${h.id}/${s}`).find((s) => !used.has(s)) || [`t`, `b`].flatMap((q) => Array.from({ length: h.props.size === '830' ? 63 : 30 }, (_, i) => `${h.id}/${q}${i + 1}`)).find((s) => !used.has(s));
+    const used = usedSites(c), below = this.uno && this.uno.y > h.y; const site = (below ? [`${sg}u`, `${sg}o`] : [`${sg}o`, `${sg}u`]).map((s) => `${h.id}/${s}`).find((s) => !used.has(s)) || [`t`, `b`].flatMap((q) => Array.from({ length: h.props.size === '830' ? 63 : 30 }, (_, i) => `${h.id}/${q}${i + 1}`)).find((s) => !used.has(s));
     if (!site) throw new Error('kein Platz');
-    const u = this.uno; if (u) { const n = (kind === 'gnd' ? ['GND2', 'GND3', 'GND'] : ['5V', 'IOREF']).find((x) => this.pinFree(x)); if (n) { this.wire(this.pin(n), this.free(site, this.pin(n)), kind === 'gnd' ? 'schwarz' : 'rot'); return site; } }
+    const u = this.uno; if (u) { const up = u.y > h.y, n = (kind === 'gnd' ? (up ? ['GND', 'GND2', 'GND3'] : ['GND2', 'GND3', 'GND']) : ['5V', 'IOREF']).find((x) => this.pinFree(x)); if (n) { this.wire(this.pin(n), this.free(site, this.pin(n)), kind === 'gnd' ? 'schwarz' : 'rot'); return site; } }
     const p = this.source, k = kind === 'gnd' ? 1 : 0; if (p && !u) { this.link(p, k, site); return site; }
     const from = [...want].map((n) => this.other(n)).find(Boolean); if (!from) throw new Error('keine Quelle'); this.wire(from, this.free(site, from)); return site;
   }
@@ -79,7 +80,8 @@ export class Kit {
   // Widerstand (oder ein anderes liegendes Teil) von einem Anschluss in eine freie Reihe legen
   bridge(ct, type, props, toSite) {
     const s = sockets(this.c).get(ct.key); const b = byId(this.c, s?.owner); const row = b ? b.y + (s.strip?.[0] === 't' ? 4 : 15) : ct.y;
-    const t = toSite || this.strip(ct), a = this.free(s?.site, [ct.x, row]) || this.other(ct.net, [ct.x, row]); if (!a) throw new Error('kein Platz'); const e = this.free(t, [a[0], a[1]]); if (!e) throw new Error('kein Platz');
+    const t = toSite || this.strip(ct); const fr = (site) => [...sockets(this.c).values()].filter((h) => h.site === site && this.free(site, [h.x, h.y])?.[1] === h.y); const A = s?.site ? fr(s.site) : [], T = fr(t); let pair = null; for (const h of A) { const m = T.find((q) => Math.abs(q.y - h.y) < 0.1); if (m && (!pair || Math.abs(h.y - row) < Math.abs(pair[0].y - row))) pair = [h, m]; } if (pair) { const p = makePart(type, 0, 0, props, pair.map((h) => [h.x, h.y])); this.c.parts.push(p); this.dirty(); return [p, t]; }
+    const a = this.free(s?.site, [ct.x, row]) || this.other(ct.net, [ct.x, row]); if (!a) throw new Error('kein Platz'); const e = this.free(t, [a[0], a[1]]); if (!e) throw new Error('kein Platz');
     const p = makePart(type, 0, 0, props, [a, e]); this.c.parts.push(p); this.dirty(); return [p, t];
   }
 }

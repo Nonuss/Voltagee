@@ -81,11 +81,12 @@ function overlay() {
     if (app.sel.size === 1) { const o = byId(app.c, [...app.sel][0]); if (o && (isWire(o) || o.ends)) ends(o).forEach(([x, y], k) => { s += `<circle cx="${x * U}" cy="${y * U}" r="7" class="handle" data-handle="${k}"/>`; }); }
   }
   for (const t of targets) { const o = byId(app.c, t); if (!o) continue; if (isWire(o)) s += `<path d="${curveD(wireCurve(o))}" class="aim"/>`; else for (const [x, y] of o.type === 'uno' ? [[o.x + 13.5, o.y + 10.5]] : terminals(o)) s += circle(x, y, 9, 'aim'); }
-  if (ghosts) s += `<g class="ghost${ghosts.bad ? ' bad' : ''}">${ghosts.parts.map(drawPart).join('')}${ghosts.wires.map((w) => wireSvg(wireCurve(w), w.color)).join('')}${[...ghosts.parts, ...ghosts.wires].flatMap(ends).map(([x, y]) => circle(x, y, 8, 'aim')).join('')}</g>`;
+  if (ghosts) s += `<g class="ghost${ghosts.bad ? ' bad' : ''}${ghosts.next ? ' next' : ''}">${ghosts.parts.map(drawPart).join('')}${ghosts.wires.map((w) => wireSvg(wireCurve(w), w.color)).join('')}${[...ghosts.parts, ...ghosts.wires].flatMap(ends).map(([x, y]) => circle(x, y, 8, 'aim')).join('')}</g>`;
   if (drag?.kind === 'wire' && drag.to) s += `<g class="ghost live">${wireSvg(wireCurve({ a: [drag.from.x, drag.from.y], b: [drag.to.x, drag.to.y] }), drag.color)}</g>`;
   gOver.innerHTML = s;
 }
 export function showGhost(g) { ghosts = g; overlay(); }
+export const ghostNow = () => ghosts;
 export function aim(ids) { targets = ids || []; overlay(); }
 
 // ---------- Hinweis an der Maus ----------

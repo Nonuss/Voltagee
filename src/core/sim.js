@@ -115,7 +115,7 @@ export class Sim {
       for (let i = 0; i < n; i++) {
         const d = b[i] - this.y[i];
         if (!Number.isFinite(d)) return false;
-        if (Math.abs(d) > 1e-7 + 1e-7 * Math.abs(b[i])) ok = false;
+        if (Math.abs(d) > 1e-6 + 1e-6 * Math.abs(b[i])) ok = false;
         this.y[i] = it > 40 ? this.y[i] + d * 0.4 : b[i];
       }
       if (ok || !this.nonlinear) return true;
@@ -132,7 +132,7 @@ export class Sim {
       let err = 0; for (const e of this.els) { const x = e.lte(S); if (x > err) err = x; if (e.over) { const o = e.over(S); if (o > 1 && dt > 2e-7) err = Math.max(err, 5 * Math.min(o, 40)); } }
       if (err > 4 && dt > 1e-7) { dt = Math.max(1e-7, dt * Math.max(0.12, 0.8 / Math.sqrt(err))); continue; }
       this.x.set(this.y);
-      this.event = false; S.moving = false;
+      this.event = false; S.moving = false; S.ring = false;
       for (const e of this.els) {
         e.accept(S);
         for (let k = 0; k < e.i.length; k++) { e.sum[k] += e.i[k] * dt; e.sq[k] += e.i[k] * e.i[k] * dt; }
@@ -140,7 +140,7 @@ export class Sim {
       for (let i = 0; i < this.vSum.length; i++) this.vSum[i] += this.volt(i) * dt;
       this.t += dt; this.wSum += dt; this.steps++; if (this.probe) this.probe(this);
       this.moving = S.moving;
-      this.trapOk = this.event ? 0 : (this.trapOk || 0) + 1;
+      this.trapOk = this.event || S.ring ? 0 : (this.trapOk || 0) + 1;
       this.dt = this.event ? this.restart() : Math.min(1, dt * (err > 0 ? Math.min(this.reactive ? 2.5 : 20, 0.9 / Math.sqrt(err)) : this.reactive ? 2.5 : 1000));
       return dt;
     }

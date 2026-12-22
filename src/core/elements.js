@@ -77,7 +77,7 @@ class Diode extends El {
   iv(v) {
     if (this.st.broken) return [v * 1e-9, 1e-9];
     const m = this.m;
-    let [i, g] = diodeIV(v, m.is, m.nvt, m.rs);
+    let [i, g] = diodeIV(v, m.is, m.nvt, m.rs); i += v * 5e-9; g += 5e-9; // Leckstrom, hält auch gesperrte Inseln rechenbar
     if (m.bv) { const [j, h] = diodeIV(-v - m.bv + (m.bvo || 0), 1e-12, 0.026, m.rz || 5); i -= j; g += h; }
     return [i, g];
   }
@@ -152,7 +152,7 @@ class Inductor extends El {
     const pred = this.st.il + ((this.st.vl - this.emf0() - this.Rw * this.st.il) / this.L) * S.dt;
     return Math.abs(i - pred) / (0.0008 + 0.02 * Math.abs(i));
   }
-  accept(S) { const [g, i0] = this.co(S), v = this.v(S, 0, 1), i = g * v + i0; this.st.il = i; this.st.vl = v; add2(this, i); this.st.vpk = Math.max(Math.abs(v), (this.st.vpk || 0) * Math.exp(-S.dt / 2)); }
+  accept(S) { const [g, i0] = this.co(S), v = this.v(S, 0, 1), i = g * v + i0, d = v - this.emf(); if (S.trap && Math.abs(i) < 1e-4 && d * (this.dv || 0) < 0 && Math.abs(d) > 0.02) S.ring = true; this.dv = d; this.st.il = i; this.st.vl = v; add2(this, i); this.st.vpk = Math.max(Math.abs(v), (this.st.vpk || 0) * Math.exp(-S.dt / 2)); }
 }
 class Motor extends Inductor {
   constructor(part, n, st) { super(part, n, st, 0.0015, 6); this.st.w ??= 0; this.st.ang ??= 0; this.e0 = MOTOR.ke * this.st.w; }
