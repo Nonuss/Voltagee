@@ -1,0 +1,233 @@
+// Zeitschrittsimulation: Knotenanalyse, Newton, Trapezregel mit Fehlerkontrolle
+import { solveLinear } from './solver.js';
+import { makeElement, UNO_IO, UNO_IDX } from './elements.js';
+import { buildNetlist } from './netlist.js';
+import { Uno } from './uno.js';
+
+const GMIN = 1e-12;
+
+export class Sim {
+  constructor() {
+    this.t = 0; this.states = new Map(); this.uno = new Uno(); this.code = null; this.circuit = null;
+    this.els = []; this.elById = new Map(); this.dt = 1e-5; this.failed = false; this.steps = 0;
+    this.uno.sense = (n) => this.pinVolt(n);
+    this.uno.vref = () => this.unoEl?.st.v5 || 5;
+  }
+  setCode(code) { if (code === this.code) return this.uno.error; this.code = code; const e = this.uno.load(code); this.unoStart(); return e; }
+  unoStart() { this.unoT0 = this.t; this.event = true; if (this.unoEl) this.unoEl.st.trip = false; }
+  resetUno() { this.uno.serial = []; this.uno.reset(); this.unoStart(); }
+  resetAll() { this.states.clear(); this.t = 0; this.uno.serial = []; this.uno.reset(); this.unoT0 = 0; if (this.circuit) this.setCircuit(this.circuit); }
+  st(id) { if (!this.states.has(id)) this.states.set(id, {}); return this.states.get(id); }
+
+  setCircuit(c) {
+    this.circuit = c;
+    const nl = (this.nl = buildNetlist(c));
+    for (const id of this.states.keys()) if (!c.parts.some((p) => p.id === id)) this.states.delete(id);
+    this.els = []; this.elById = new Map(); this.unoEl = null;
+    for (const p of c.parts) {
+      if (p.type === 'board') continue;
+      const cts = nl.partCt.get(p.id), nodes = cts.map((x) => x.net);
+      const env = {};
+      if (p.type === 'uno') {
+        if (this.unoEl) continue; // nur ein Uno je Aufbau
+        env.uno = this.uno;
+        env.used = cts.map((x) => nl.nets[x.net].contacts.some((o) => o.part !== p.id));
+        nodes.forEach((_, i) => { if (!env.used[i] && i !== UNO_IDX.GND && i !== UNO_IDX['5V']) nodes[i] = -1; });
+      }
+      const el = makeElement(p, nodes, this.st(p.id), env);
+      if (!el) continue;
+      el.sum = new Float64Array(nodes.length); el.sq = new Float64Array(nodes.length); el.mean = new Float64Array(nodes.length); el.rms = new Float64Array(nodes.length);
+      this.els.push(el); this.elById.set(p.id, el);
+      if (p.type === 'uno') this.unoEl = el;
+    }
+    this.number();
+    this.event = true; this.failed = false;
+    this.vMean = new Float64Array(nl.nets.length); this.vSum = new Float64Array(nl.nets.length);
+  }
+  // Inseln bilden und je Insel einen Bezugspunkt (0 V) wählen
+  number() {
+    const N = this.nl.nets.length, par = Array.from({ length: N }, (_, i) => i);
+    const f = (x) => { while (par[x] !== x) x = par[x] = par[par[x]]; return x; };
+    for (const e of this.els) for (const g of e.groups) { let a = -1; for (const k of g) { const n = e.n[k]; if (n < 0) continue; if (a < 0) a = f(n); else par[f(n)] = a = f(a); } }
+    const ref = new Map(); // Wurzel -> Netz
+    const prio = [];
+    if (this.unoEl) prio.push(this.unoEl.n[UNO_IDX.GND]);
+    for (const t of ['battery', 'lab', 'ac']) for (const e of this.els) if (e.part.type === t) prio.push(e.n[1]);
+    for (const e of this.els) for (const g of e.groups) for (const k of g) if (e.n[k] >= 0) prio.push(e.n[k]);
+    for (const n of prio) { const r = f(n); if (!ref.has(r)) ref.set(r, n); }
+    this.root = par.map((_, i) => f(i)); this.refNet = ref;
+    this.idx = new Int32Array(N).fill(-1); this.n = 0;
+    const used = new Set(this.els.flatMap((e) => e.n.filter((x) => x >= 0)));
+    for (let i = 0; i < N; i++) if (used.has(i) && ref.get(f(i)) !== i) this.idx[i] = this.n++;
+    this.G = new Float64Array(this.n * this.n); this.b = new Float64Array(this.n);
+    const old = this.x, oldIdx = this.oldKeys;
+    this.x = new Float64Array(this.n);
+    // alte Spannungen als Startwert
+    const keys = new Map(); this.nl.nets.forEach((nt, i) => { if (this.idx[i] >= 0) for (const ct of nt.contacts) keys.set(ct.key, this.idx[i]); });
+    if (old && oldIdx) for (const [k, i] of keys) if (oldIdx.has(k)) this.x[i] = old[oldIdx.get(k)] || 0;
+    this.oldKeys = keys;
+    this.y = Float64Array.from(this.x);
+    this.map = this.idx;
+    this.nonlinear = this.els.some((e) => e.nonlinear);
+    this.reactive = this.els.some((e) => (e.cap && !e.noLte) || e.ind);
+    this.inductive = this.els.some((e) => e.ind);
+  }
+  volt(net) { return net >= 0 && this.idx[net] >= 0 ? this.x[this.idx[net]] : 0; }
+  pinVolt(n) {
+    const e = this.unoEl; if (!e) return 0;
+    const t = UNO_IO[n], p = this.uno.pins[n];
+    if (!e.used[t]) { if (p.mode === 1) return p.out ? e.st.v5 || 5 : 0; if (p.out) return e.st.v5 || 5; return Math.max(0, Math.min(5, e.noise({ tEval: this.t }, n))); }
+    return this.volt(e.n[t]) - this.volt(e.n[UNO_IDX.GND]);
+  }
+  changed() { this.event = true; }
+
+  // Schnittstelle für die Modelle
+  makeS() {
+    const self = this, { G, b, n, idx } = this;
+    const S = {
+      v: (k) => { const i = k >= 0 ? idx[k] : -1; return i >= 0 ? self.y[i] : 0; },
+      cond(p, q, g) {
+        const i = p >= 0 ? idx[p] : -1, j = q >= 0 ? idx[q] : -1;
+        if (i >= 0) G[i * n + i] += g; if (j >= 0) G[j * n + j] += g;
+        if (i >= 0 && j >= 0) { G[i * n + j] -= g; G[j * n + i] -= g; }
+      },
+      cur(p, q, x) { const i = p >= 0 ? idx[p] : -1, j = q >= 0 ? idx[q] : -1; if (i >= 0) b[i] -= x; if (j >= 0) b[j] += x; },
+      vccs(p, q, cp, cq, g) {
+        const i = p >= 0 ? idx[p] : -1, j = q >= 0 ? idx[q] : -1, k = cp >= 0 ? idx[cp] : -1, l = cq >= 0 ? idx[cq] : -1;
+        if (i >= 0) { if (k >= 0) G[i * n + k] += g; if (l >= 0) G[i * n + l] -= g; }
+        if (j >= 0) { if (k >= 0) G[j * n + k] -= g; if (l >= 0) G[j * n + l] += g; }
+      },
+      changed: () => self.changed(), iter: 0, redo: false, trap: false, dt: 0,
+    };
+    return S;
+  }
+  newton(S) {
+    const { G, b, n } = this;
+    this.y.set(this.x);
+    if (!n) { for (const e of this.els) e.stamp(S); return true; }
+    const max = this.nonlinear ? 80 : 1;
+    for (let it = 0; it < max; it++) {
+      G.fill(0); b.fill(0); S.iter = it; S.redo = false;
+      for (let i = 0; i < n; i++) G[i * n + i] = GMIN;
+      for (const e of this.els) e.stamp(S);
+      if (!solveLinear(n, G, b)) return false;
+      let ok = !S.redo;
+      for (let i = 0; i < n; i++) {
+        const d = b[i] - this.y[i];
+        if (!Number.isFinite(d)) return false;
+        if (Math.abs(d) > 1e-7 + 1e-7 * Math.abs(b[i])) ok = false;
+        this.y[i] = it > 40 ? this.y[i] + d * 0.4 : b[i];
+      }
+      if (ok || !this.nonlinear) return true;
+    }
+    return this.lastResort;
+  }
+  step(dt) {
+    const S = (this.S = this.S?.G === this.G ? this.S : Object.assign(this.makeS(), { G: this.G }));
+    for (let tries = 0; tries < 40; tries++) {
+      S.dt = dt; S.t0 = this.t; S.t1 = this.t + dt; S.tEval = this.trapOk > 1 ? S.t1 : S.t0 + dt / 2; S.trap = this.trapOk > 1;
+      S.tUs = (this.t + dt / 2 - (this.unoT0 || 0)) * 1e6;
+      this.lastResort = dt < 2e-9;
+      if (!this.newton(S)) { dt /= 8; this.trapOk = 0; if (dt < 1e-12) { this.failed = true; return 0; } continue; }
+      let err = 0; for (const e of this.els) { const x = e.lte(S); if (x > err) err = x; if (e.over) { const o = e.over(S); if (o > 1 && dt > 2e-7) err = Math.max(err, 5 * Math.min(o, 40)); } }
+      if (err > 4 && dt > 1e-7) { dt = Math.max(1e-7, dt * Math.max(0.12, 0.8 / Math.sqrt(err))); continue; }
+      this.x.set(this.y);
+      this.event = false; S.moving = false;
+      for (const e of this.els) {
+        e.accept(S);
+        for (let k = 0; k < e.i.length; k++) { e.sum[k] += e.i[k] * dt; e.sq[k] += e.i[k] * e.i[k] * dt; }
+      }
+      for (let i = 0; i < this.vSum.length; i++) this.vSum[i] += this.volt(i) * dt;
+      this.t += dt; this.wSum += dt; this.steps++;
+      this.moving = S.moving;
+      this.trapOk = this.event ? 0 : (this.trapOk || 0) + 1;
+      this.dt = this.event ? this.restart() : Math.min(1, dt * (err > 0 ? Math.min(this.reactive ? 2.5 : 20, 0.9 / Math.sqrt(err)) : this.reactive ? 2.5 : 1000));
+      return dt;
+    }
+    this.failed = true; return 0;
+  }
+  restart() { return this.inductive ? 1e-6 : 1e-5; }
+
+  // um simDt Sekunden vorrechnen; bricht nach budget Millisekunden ab
+  advance(simDt, budget = 14) {
+    const end = this.t + simDt, wall = performance.now();
+    this.wSum = 0; this.vSum.fill(0); for (const e of this.els) { e.sum.fill(0); e.sq.fill(0); }
+    let guard = 0;
+    while (this.t < end - 1e-10 && !this.failed) {
+      if ((++guard & 31) === 0 && performance.now() - wall > budget) break;
+      const u = this.uno, unoOn = this.unoEl && this.unoEl.on;
+      let tEv = end;
+      if (this.unoEl) {
+        if (unoOn) {
+          if (this.wasOff) { this.uno.reset(); this.unoT0 = this.t; this.wasOff = false; }
+          const now = (this.t - this.unoT0) * 1e6;
+          u.dirty = false; if (this.event || this.lastEvent) u.edgeUs = this.edge ?? now;
+          u.run(now, now + 2000);
+          if (u.dirty) { this.event = true; this.edge = now; }
+          const w = u.nextWake() * 1e-6 + this.unoT0;
+          if (w > this.t + 1e-9) tEv = Math.min(tEv, w); else if (u.gen) tEv = Math.min(tEv, this.t + (u.dirty ? 4e-6 : 2e-5));
+        } else this.wasOff = true;
+      }
+      let cap = Infinity;
+      for (const e of this.els) {
+        const ne = e.part.type === 'uno' ? (unoOn ? e.nextEvent(this.t - this.unoT0) + this.unoT0 : Infinity) : e.nextEvent(this.t);
+        if (ne > this.t + 1e-10 && ne < tEv) tEv = ne;
+        if (e.maxDt < cap) cap = e.maxDt;
+      }
+      if (this.event) { this.dt = this.restart(); this.trapOk = 0; }
+      this.lastEvent = this.event;
+      if (this.event) this.edge = (this.t - (this.unoT0 || 0)) * 1e6;
+      let dt = Math.min(this.dt, cap, 0.05), hit = false;
+      if (this.t + dt >= tEv - 1e-9 || this.t + dt * 1.01 >= tEv) { dt = tEv - this.t; hit = tEv < end - 1e-10; }
+      const did = this.step(Math.max(dt, 1e-10));
+      if (hit && Math.abs(this.t - tEv) < 1e-9) { this.t = tEv; if (this.sourcesEdge(tEv, unoOn)) this.event = true; }
+      if (!did) break;
+    }
+    const w = this.wSum || 1;
+    for (const e of this.els) for (let k = 0; k < e.sum.length; k++) { e.mean[k] = e.sum[k] / w; e.rms[k] = Math.sqrt(e.sq[k] / w); }
+    for (let i = 0; i < this.vSum.length; i++) this.vMean[i] = this.vSum[i] / w;
+    return this.wSum;
+  }
+  // Liegt an dieser Stelle eine Schaltflanke (PWM, Rechteck, Ton)?
+  sourcesEdge(t, unoOn) {
+    for (const e of this.els) {
+      if (e.part.type === 'uno') { if (unoOn && Math.abs(e.nextEvent(t - this.unoT0 - 2e-7) + this.unoT0 - t) < 1.5e-7) return true; }
+      else if (Math.abs(e.nextEvent(t - 2e-7) - t) < 1.5e-7) return true;
+    }
+    return false;
+  }
+
+  // Ströme in allen Kabeln und Federn aus den Klemmenströmen (Knotenregel)
+  flows(which = 'mean') {
+    const { nl } = this, wire = new Map(), strips = new Map();
+    const inj = new Map(); // Ort -> Strom, der von den Bauteilen in den Ort fließt
+    const sinks = [];
+    for (const e of this.els) { const cts = nl.partCt.get(e.part.id); cts.forEach((ct, k) => { const I = -e[which][k]; if (I) { inj.set(ct.site, (inj.get(ct.site) || 0) + I); sinks.push([ct, I]); } }); }
+    const bondI = new Map();
+    for (const net of nl.nets) {
+      const bonds = nl.bonds.filter((b) => b.a.net === net.id); if (!bonds.length) continue;
+      const sites = [...net.sites], id = new Map(sites.map((s, i) => [s, i - 1])), n = sites.length - 1;
+      const A = new Float64Array(n * n), b = new Float64Array(n);
+      for (const s of sites) if (id.get(s) >= 0) { b[id.get(s)] = inj.get(s) || 0; A[id.get(s) * n + id.get(s)] = 1e-9; }
+      for (const o of bonds) { const i = id.get(o.a.site), j = id.get(o.b.site); if (i === j) continue; if (i >= 0) A[i * n + i] += o.g; if (j >= 0) A[j * n + j] += o.g; if (i >= 0 && j >= 0) { A[i * n + j] -= o.g; A[j * n + i] -= o.g; } }
+      if (n) solveLinear(n, A, b);
+      const V = (s) => (id.get(s) >= 0 ? b[id.get(s)] : 0);
+      for (const o of bonds) { const I = o.a.site === o.b.site ? 0 : (V(o.a.site) - V(o.b.site)) * o.g; bondI.set(o, I); if (o.wire) wire.set(o.wire, I); }
+    }
+    // Federn: Teilsummen entlang der Reihe
+    const per = new Map();
+    const put = (ct, I) => { if (!nl.holes.has(ct.key)) return; if (!per.has(ct.site)) per.set(ct.site, []); per.get(ct.site).push([ct, I]); };
+    for (const [ct, I] of sinks) put(ct, I);
+    for (const [o, I] of bondI) { put(o.a, -I); put(o.b, I); }
+    for (const [site, list] of per) {
+      const vert = list.length && nl.holes.get(list[0][0].key).strip.match(/^[tb]\d/);
+      const pos = new Map();
+      for (const [ct, I] of list) { const p = vert ? ct.y : ct.x; pos.set(p, (pos.get(p) || 0) + I); }
+      const ps = [...pos.keys()].sort((a, b) => a - b), seg = []; let acc = 0;
+      for (let i = 0; i + 1 < ps.length; i++) { acc += pos.get(ps[i]); seg.push({ from: ps[i], to: ps[i + 1], I: acc }); }
+      const h = nl.holes.get(list[0][0].key);
+      strips.set(site, { vert: !!vert, x: h.x, y: h.y, seg, net: list[0][0].net });
+    }
+    return { wire, strips };
+  }
+}
