@@ -65,6 +65,8 @@ export function innerPath(p, k) {
   const s = SHAPE[p.type], t = terminals(p)[k], c = bodyCenter(p);
   if (s.kind === 'leads') { const q = leadCurve(p, k), out = []; for (let i = 0; i <= 14; i++) out.push(bez(q, 1 - i / 14)); out.push(c); return out; }
   if (isStand(p.type)) { const sx = Math.sign(t[0] - c[0] || (k ? 1 : -1)) * 0.42; return [t, [c[0] + sx, c[1] + (STAND[p.type] > 2 ? 1.1 : 0.9)], [c[0] + sx, c[1]], c]; }
+  if (p.type === 'relay') { const d = rotate(0, -0.9, p.rot), q = rotate(k < 2 ? 0.5 : 3, -3.4, p.rot); return [t, [t[0] + d[0], t[1] + d[1]], [p.x + q[0], p.y + q[1]]]; } // Spule und Kontakte sind getrennt
   if (['npn', 'pnp', 'tmp36', 'rgb', 'mosfet', 'relay', 'sonar', 'lcd'].includes(p.type)) { const d = rotate(0, -0.9, p.rot); return [t, [t[0] + d[0], t[1] + d[1]], c]; }
+  if (p.type === 'trafo') { const q = rotate(k < 2 ? 1.45 : 4.55, 2, p.rot), a = rotate(k < 2 ? 1.45 : 4.55, k % 2 ? 3.4 : 0.6, p.rot); return [t, [p.x + a[0], p.y + a[1]], [p.x + q[0], p.y + q[1]]]; } // zwei getrennte Spulen
   return [t, c];
 }

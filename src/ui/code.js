@@ -62,21 +62,26 @@ export function initCode(r) {
     if (a === 'unch') { scope.ch.splice(+e.target.closest('[data-i]').dataset.i, 1); chs(); }
   });
   r.querySelector('form').onsubmit = (e) => { e.preventDefault(); app.sim.uno.sendSerial(serIn.value + '\n'); serIn.value = ''; };
-  scope = { cv: r.querySelector('.scw canvas'), ch: [], T: [], V: [[], [], []], win: 1 }; r.querySelector('.tb').onchange = (e) => { scope.win = +e.target.value; wipe(); };
-  on('code open', () => { ta.value = app.c.code || DEFAULT_CODE; paint(); scope.ch = []; chs(); wipe(); }); on('circuit compiled', () => { paint(); status(); });
+  scope = { cv: r.querySelector('.scw canvas'), ch: [], T: [], V: [[], [], []], win: 1 }; scope.auto = true; r.querySelector('.tb').onchange = (e) => { scope.auto = false; scope.win = +e.target.value; wipe(); };
+  on('code open', () => { ta.value = app.c.code || DEFAULT_CODE; paint(); scope.ch = []; scope.auto = true; setWin(1); chs(); wipe(); }); on('circuit compiled', () => { paint(); status(); });
   ta.value = app.c.code || DEFAULT_CODE; paint(); showTab('code', false); chs();
 }
 // ---------- Oszilloskop ----------
 const CC = ['#f5c451', '#6fd3ff', '#8ee28a'];
-const wipe = () => { scope.T = []; scope.V = [[], [], []]; };
+const wipe = () => { scope.skip = null; scope.T = []; scope.V = [[], [], []]; };
+const WINS = [0.002, 0.01, 0.05, 0.2, 1, 5]; const setWin = (w) => { if (scope.win === w) return; scope.win = w; root.querySelector('.tb').value = w; wipe(); };
 export const picking = () => scope?.pick;
-export function probeAt(x, y, name) { if (scope.ch.length >= 3) scope.ch.shift(); scope.ch.push({ x, y, name }); scope.pick = false; emit('pick', false); chs(); wipe(); showTab('scope'); }
+export function probeAt(x, y, name) { if (scope.ch.length >= 3) scope.ch.shift(); scope.ch.push({ x, y, name: name.replace(/^Pin GND\d/, 'Pin GND') }); scope.pick = false; emit('pick', false); chs(); wipe(); showTab('scope'); }
 function chs() { root.querySelector('.chs').innerHTML = scope.ch.length ? scope.ch.map((c, i) => `<div class="chr" data-i="${i}" style="--c:${CC[i]}"><span>${c.name}</span><b></b><button class="ib" data-a="unch" aria-label="Messspitze ${c.name} entfernen">${icon('x')}</button></div>`).join('') : '<p>Setz eine Messspitze auf ein Loch, dann zeichnet das Oszilloskop die Spannung gegen GND.</p>'; }
 export function autoProbe() {
   if (scope.ch.length || !app.sim.unoEl) return; const p = app.sim.unoEl.part, u = app.sim.uno; let i = UNO_PINS.findIndex(([n], k) => /^D\d+$/.test(n) && app.sim.unoEl.used[k] && u.pins[+n.slice(1)]?.mode === 1); if (i < 0) i = UNO_PINS.findIndex(([n], k) => /^A\d$/.test(n) && app.sim.unoEl.used[k]); if (i < 0) return;
   scope.ch.push({ x: p.x + UNO_PINS[i][1], y: p.y + UNO_PINS[i][2], name: `Pin ${UNO_PINS[i][0].replace(/^D/, '')}` }); chs();
 }
-function sample(sim) { const { T, V, ch, win } = scope, t = sim.t, n = T.length; if (n && t < T[n - 1]) wipe(); if (n && t - T[n - 1] < win / 1600) return; scope.T.push(t); ch.forEach((c, i) => V[i].push(sim.volt(c.net))); if (T.length > 5200) { T.splice(0, 1400); V.forEach((v) => v.splice(0, 1400)); } }
+function sample(sim) { const { T, V, ch, win } = scope, t = sim.t, n = T.length; if (n && t < T[n - 1]) wipe(); const v = ch.map((c) => sim.volt(c.net));
+  // Übersprungene Punkte merken: Vor einer langen Pause gehört der letzte Wert dazu, sonst werden Flanken schräg
+  if (scope.T.length && t - scope.T.at(-1) < win / 1600) { scope.skip = [t, v]; return; }
+  const put = (a, q) => { scope.T.push(a); q.forEach((x, i) => scope.V[i].push(x)); }; if (scope.skip && scope.skip[1].length === v.length) put(...scope.skip); scope.skip = null; put(t, v);
+  if (scope.T.length > 9000) { scope.T.splice(0, 2400); scope.V.forEach((q) => q.splice(0, 2400)); } }
 function drawScope() {
   const cv = scope.cv, W = cv.clientWidth, H = cv.clientHeight, d = Math.min(2, devicePixelRatio || 1); if (!W) return; if (cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); }
   const x = cv.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); x.fillStyle = '#0b1211'; x.fillRect(0, 0, W, H); const { T, V, ch, win } = scope; let lo = 0, hi = 5; V.forEach((v, i) => { if (ch[i]) for (const q of v) { if (q > hi) hi = q; if (q < lo) lo = q; } }); const pad = (hi - lo) * 0.12; lo -= pad; hi += pad; const Y = (v) => H - ((v - lo) / (hi - lo)) * H, L = 44;
@@ -84,12 +89,13 @@ function drawScope() {
   if (!T.length || !ch.length) return; let end = T.at(-1);
   // Auf eine steigende Flanke stellen, damit das Bild ruhig steht
   let a = 1e9, b = -1e9; for (const q of V[0]) { if (q < a) a = q; if (q > b) b = q; } const mid = (a + b) / 2; if (b - a > 0.2 && win <= 1) for (let i = T.length - 2; i > 1; i--) if (T[i] < end - win * 0.5 && V[0][i - 1] < mid && V[0][i] >= mid) { if (T[i] > win * 0.4) end = T[i] + win * 0.6; break; }
-  const s0 = end - win; ch.forEach((c, i) => { x.strokeStyle = CC[i]; x.lineWidth = 1.8; x.lineJoin = 'round'; x.beginPath(); let f = 1; for (let k = 0; k < T.length; k++) { if (T[k] < s0 - win * 0.05 || T[k] > end) continue; const X = L + ((T[k] - s0) / win) * (W - L); f ? x.moveTo(Math.max(L, X), Y(V[i][k])) : x.lineTo(Math.max(L, X), Y(V[i][k])); f = 0; } x.stroke(); });
-  root.querySelectorAll('.chr b').forEach((e, i) => { const v = V[i]; if (!v?.length) return; let lo2 = 1e9, hi2 = -1e9; for (const q of v) { if (q < lo2) lo2 = q; if (q > hi2) hi2 = q; } let fq = ''; const m2 = (lo2 + hi2) / 2; if (hi2 - lo2 > 0.2) { const up = []; for (let k = 1; k < v.length; k++) if (v[k - 1] < m2 && v[k] >= m2) up.push(T[k]); if (up.length > 2) fq = ` ${si((up.length - 1) / (up.at(-1) - up[0]), 'Hz')}`; } e.textContent = `${si(Math.abs(v.at(-1)) < 1e-3 ? 0 : v.at(-1), 'V')}${fq}`; });
+  let want = 0; const s0 = end - win; ch.forEach((c, i) => { x.strokeStyle = CC[i]; x.lineWidth = 1.8; x.lineJoin = 'round'; x.beginPath(); let f = 1; for (let k = 0; k < T.length; k++) { if (T[k] < s0 - win * 0.05 || T[k] > end) continue; const X = L + ((T[k] - s0) / win) * (W - L); f ? x.moveTo(Math.max(L, X), Y(V[i][k])) : x.lineTo(Math.max(L, X), Y(V[i][k])); f = 0; } x.stroke(); });
+  root.querySelectorAll('.chr b').forEach((e, i) => { const v = V[i]; if (!v?.length) return; let lo2 = 1e9, hi2 = -1e9; for (const q of v) { if (q < lo2) lo2 = q; if (q > hi2) hi2 = q; } let fq = ''; const m2 = (lo2 + hi2) / 2; if (hi2 - lo2 > 0.2) { const up = []; for (let k = 1; k < v.length; k++) if (v[k - 1] < m2 && v[k] >= m2) up.push(T[k]); if (up.length > 2) { const f = (up.length - 1) / (up.at(-1) - up[0]); fq = si(f, 'Hz'); if (i === 0 && scope.auto && (win < 2 / f || win > 30 / f)) want = WINS.find((w) => w >= 2.5 / f) || 5; } } const nb = (s) => s.replace(' ', '\u00a0'), z = (q) => nb(si(Math.abs(q) < 1e-3 ? 0 : q, 'V').replace('-', '−')); fq = nb(fq); e.textContent = fq ? `${z(lo2)} bis ${z(hi2)}, ${fq}` : z(v.at(-1)); });
+  if (want) setWin(want); else if (scope.auto && win < 1 && b - a < 0.2 && T.at(-1) - T[0] > win * 2.5) setWin(1);
 }
 let sn = -1, fr = 0;
 export function tickCode() {
-  const { sim } = app; for (const c of scope.ch) c.net = sim.nl?.netAt(c.x, c.y) ?? -1; sim.probe = drawer.open && tab === 'scope' && scope.ch.length ? sample : null;
+  const { sim } = app; for (const c of scope.ch) c.net = sim.nl?.netAt(c.x, c.y) ?? -1; sim.probe = drawer.open && tab === 'scope' && scope.ch.length ? sample : null; sim.probeDt = Math.max(scope.win / 200, 4e-5);
   if (!drawer.open) return; if ((++fr & 7) === 0) { status(); const l = sim.uno.halted?.line; if (l !== tickCode.l) { tickCode.l = l; paint(); } }
   if (tab === 'serial' && sn !== sim.uno.serialN) { sn = sim.uno.serialN; const end = ser.scrollHeight - ser.scrollTop - ser.clientHeight < 30; ser.textContent = sim.uno.serial.map((x) => x.s).join(''); if (end) ser.scrollTop = 1e9; }
   if (tab === 'serial' && !sim.uno.serial.length && !ser.textContent) ser.textContent = ''; if (tab === 'scope') { autoProbe(); drawScope(); }

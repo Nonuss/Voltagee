@@ -50,7 +50,7 @@ app.load = 0;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; n++;
   if (app.view !== 'nachschlagen') {
-    if (app.running && app.c.parts.length) { const want = dt * app.speed, did = app.sim.advance(want, 10); app.load += ((want > 0 ? did / want : 1) - app.load) * 0.05; }
+    if (app.running && app.c.parts.length) { const want = dt * app.speed, did = (app.sim.setWindow(app.speed), app.sim.advance(want, 10)); app.load += ((want > 0 ? did / want : 1) - app.load) * 0.05; }
     updateParts();
     if (app.view === 'strom') { drawFlow(dt); dark = true; } else if (dark) { clearFlow(); dark = false; }
     tickCode(); if (n % 6 === 0) tickSide(); if (n % 24 === 0) refresh();
@@ -58,4 +58,4 @@ function frame(now) {
   tickSound(); requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-if (import.meta.env.DEV) Object.assign(window, { app, view, select, probeAt, picking });
+if (import.meta.env.DEV) Promise.all([import('./ui/app.js'), import('./ui/stage.js'), import('./ui/guide.js'), import('./core/edit.js'), import('./core/terminals.js')]).then(([a, s, g, e, t]) => Object.assign(window, { app, view, select, probeAt, picking, M: { ...a, ...s, ...g, ...e, ...t } })); // nur zum Prüfen

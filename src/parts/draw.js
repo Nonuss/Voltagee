@@ -204,7 +204,7 @@ const bright = (i) => Math.min(1, Math.max(0, i / 0.018)) ** 0.42; // Augen empf
 // Zustand aus der Simulation ins Bild übertragen
 export function updatePart(g, p, el, st, sim) {
   if (!el) return;
-  const m = el.mean;
+  const m = sim.fast ? el.q.m : el.mean; // schnellen Wechselstrom sieht das Auge gemittelt
   switch (p.type) {
     case 'led': { const b = st.broken ? 0 : bright(m[0]); st.b = b; set(q(g, '.glow'), 'opacity', r1(b * 0.95)); set(q(g, '.core'), 'opacity', r1(b * 0.85)); set(q(g, '.hot'), 'opacity', r1(b ** 1.6 * 0.85)); break; }
     case 'rgb': { const c = [0, 2, 3].map((k) => bright(el.d[k].i[0] ? m[k] : 0)); [0, 2, 3].forEach((k, i) => set(q(g, `.g${k}`), 'opacity', r1(c[i] * 0.8))); const mx = Math.max(...c); if (mx > 0.02) set(q(g, '.core'), 'fill', `rgb(${c.map((x) => Math.round(255 * (0.1 + 0.9 * (x / mx)))).join(',')})`); set(q(g, '.core'), 'opacity', r1(mx * 0.9)); break; }
@@ -246,10 +246,10 @@ export function meterText(p, el, sim) {
   const f = (x) => { const a = Math.abs(x); return x.toFixed(a >= 100 ? 1 : a >= 10 ? 2 : 3).replace('.', ',').replace('-', '−'); };
   const st = el.st, k = 0.12; // Anzeige träge wie ein echtes Gerät
   if (p.props.mode === 'O') { const v = (sim.vMean[el.n[0]] || 0) - (sim.vMean[el.n[1]] || 0), r = v / Math.max(3e-4 - v * 1e-3, 1e-12); if (r > 2e6 || r < -1) return ['OL', 'Ω']; return r >= 1000 ? [f(r / 1000), 'kΩ'] : [f(Math.max(0, r)), 'Ω']; }
-  const x = p.props.mode === 'V' ? sim.vMean[el.n[0]] - sim.vMean[el.n[1]] : el.mean[0];
-  st.dc = (st.dc ?? x) + k * (x - (st.dc ?? x)); const sq = p.props.mode === 'V' ? (el.rms[0] / el.g) : el.rms[0]; st.ac = (st.ac ?? sq) + k * (sq - (st.ac ?? sq));
+  const volt = p.props.mode === 'V', alt = volt ? el.q.Ualt : el.q.alt[0], x = volt ? (alt ? el.q.Ur : el.q.U) : alt ? el.q.r[0] : el.q.m[0], w = alt ? '~' : '';
+  st.dc = (st.dc ?? x) + k * (x - (st.dc ?? x));
   const y = Math.abs(st.dc) < 1e-7 ? 0 : st.dc;
-  if (p.props.mode === 'V') return Math.abs(y) < 0.1995 ? [f(y * 1000), 'mV'] : [f(y), 'V'];
-  return Math.abs(y) < 0.3995 ? [f(y * 1000), 'mA'] : [f(y), 'A'];
+  if (p.props.mode === 'V') return Math.abs(y) < 0.1995 ? [f(y * 1000), `mV${w}`] : [f(y), `V${w}`];
+  return Math.abs(y) < 0.3995 ? [f(y * 1000), `mA${w}`] : [f(y), `A${w}`];
 }
 export { boardHoles, terminals };

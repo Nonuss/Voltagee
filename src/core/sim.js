@@ -37,12 +37,16 @@ export class Sim {
       const el = makeElement(p, nodes, this.st(p.id), env);
       if (!el) continue;
       el.sum = new Float64Array(nodes.length); el.sq = new Float64Array(nodes.length); el.mean = new Float64Array(nodes.length); el.rms = new Float64Array(nodes.length);
+      el.q = { m: new Float64Array(nodes.length), r: new Float64Array(nodes.length), alt: new Uint8Array(nodes.length), P: 0, U: 0, Ur: 0, Ualt: 0, U2r: 0 };
+      el.a = { s: new Float64Array(nodes.length), q: new Float64Array(nodes.length), lo: new Float64Array(nodes.length), hi: new Float64Array(nodes.length), P: 0, U: 0, Uq: 0, Ulo: 0, Uhi: 0, U2q: 0 };
       this.els.push(el); this.elById.set(p.id, el);
       if (p.type === 'uno') this.unoEl = el;
     }
     this.number();
     this.event = true; this.failed = false;
-    this.vMean = new Float64Array(nl.nets.length); this.vSum = new Float64Array(nl.nets.length);
+    const N = nl.nets.length; this.vMean = new Float64Array(N); this.vSum = new Float64Array(N);
+    this.qV = { m: new Float64Array(N), r: new Float64Array(N), alt: new Uint8Array(N) }; this.aV = { s: new Float64Array(N), q: new Float64Array(N), lo: new Float64Array(N), hi: new Float64Array(N) };
+    this.watch = null; this.clearWindow();
   }
   // Inseln bilden und je Insel einen Bezugspunkt (0 V) wählen
   number() {
@@ -80,6 +84,47 @@ export class Sim {
     return this.volt(e.n[t]) - this.volt(e.n[UNO_IDX.GND]);
   }
   changed() { this.event = true; }
+
+  // Messwerte zum Ablesen: Mittelwert, Effektivwert und Leistung über ein Fenster aus ganzen Perioden.
+  // Ohne Fenster (win = 0) gilt jeweils der letzte Aufruf von advance.
+  setWindow(speed = 1) {
+    const want = 0.12 * speed; let T = 0; for (const e of this.els) if (e.part.type === 'ac') T = Math.max(T, 1 / e.part.props.freq);
+    const w = T ? Math.floor(want / T + 1e-6) * T : this.unoEl && want > 6e-3 ? Math.round(want / 2.04e-3) * 2.04e-3 : want;
+    this.fast = T > 0 && w > 0; if (w !== this.win) { this.win = w; this.clearWindow(); }
+  }
+  clearWindow() { this.win ||= 0; this.qReady = false; this.wT = 0; this.wEnd = this.t + this.win; for (const e of this.els) this.zero(e.a); this.zero(this.aV); if (this.watch) this.zero(this.watch.a); }
+  zero(a) { for (const k in a) { const x = a[k]; if (typeof x === 'number') a[k] = k.endsWith('lo') ? Infinity : k.endsWith('hi') ? -Infinity : 0; else x.fill(k === 'lo' ? Infinity : k === 'hi' ? -Infinity : 0); } }
+  gather(dt) {
+    const { s, q, lo, hi } = this.aV; this.wT += dt;
+    for (let i = 0; i < s.length; i++) { const v = this.volt(i); s[i] += v * dt; q[i] += v * v * dt; if (v < lo[i]) lo[i] = v; if (v > hi[i]) hi[i] = v; }
+    for (const e of this.els) {
+      const a = e.a, n = e.n; let P = 0;
+      for (let k = 0; k < e.i.length; k++) { const x = e.i[k]; a.s[k] += x * dt; a.q[k] += x * x * dt; if (x < a.lo[k]) a.lo[k] = x; if (x > a.hi[k]) a.hi[k] = x; if (x) P += x * this.volt(n[k]); }
+      a.P += P * dt;
+      if (n.length === 2 || n.length === 4) { const u = this.volt(n[0]) - this.volt(n[1]); a.U += u * dt; a.Uq += u * u * dt; if (u < a.Ulo) a.Ulo = u; if (u > a.Uhi) a.Uhi = u; }
+      if (n.length === 4) { const u = this.volt(n[2]) - this.volt(n[3]); a.U2q += u * u * dt; }
+    }
+    if (this.watch) { let I = 0; for (const [e, k, c] of this.watch.co) I += e.i[k] * c; const a = this.watch.a; a.s += I * dt; a.q += I * I * dt; if (I < a.lo) a.lo = I; if (I > a.hi) a.hi = I; }
+  }
+  publish() {
+    const w = this.wT; if (!w) return; const full = this.win > 0;
+    // Wechselgröße: geht deutlich in beide Richtungen
+    const alt = (lo, hi, eps) => (full && lo < -eps && hi > eps && Math.min(-lo, hi) > 0.2 * Math.max(-lo, hi) ? 1 : 0);
+    const { qV, aV } = this; for (let i = 0; i < aV.s.length; i++) { qV.m[i] = aV.s[i] / w; qV.r[i] = Math.sqrt(aV.q[i] / w); qV.alt[i] = alt(aV.lo[i], aV.hi[i], 1e-3); }
+    for (const { a, q } of this.els) {
+      for (let k = 0; k < a.s.length; k++) { q.m[k] = a.s[k] / w; q.r[k] = Math.sqrt(a.q[k] / w); q.alt[k] = alt(a.lo[k], a.hi[k], 1e-6); }
+      q.P = a.P / w; q.U = a.U / w; q.Ur = Math.sqrt(a.Uq / w); q.U2r = Math.sqrt(a.U2q / w); q.Ualt = alt(a.Ulo, a.Uhi, 1e-3);
+    }
+    const W = this.watch; if (W) { W.I = W.a.s / w; W.alt = alt(W.a.lo, W.a.hi, 1e-6); if (W.alt) W.I = Math.sqrt(W.a.q / w); }
+  }
+  // Strom in einem einzelnen Kabel: hängt linear von den Strömen der Bauteile am selben Knoten ab
+  watchWire(id) {
+    if (this.watch?.id === id) return this.watch;
+    const w = this.nl.wires.find((x) => x.wire === id); if (!w) return (this.watch = null);
+    const co = [], net = w.a.net; for (const e of this.els) e.unit = new Float64Array(e.i.length);
+    for (const e of this.els) this.nl.partCt.get(e.part.id).forEach((ct, k) => { if (ct.net !== net || k >= e.unit.length) return; e.unit[k] = 1; const c = this.flows('unit').wire.get(id) || 0; e.unit[k] = 0; if (Math.abs(c) > 1e-9) co.push([e, k, c]); });
+    this.watch = { id, co, I: this.flows('mean').wire.get(id) || 0, alt: 0, a: { s: 0, q: 0, lo: 0, hi: 0 } }; this.clearWindow(); return this.watch;
+  }
 
   // Schnittstelle für die Modelle
   makeS() {
@@ -138,6 +183,7 @@ export class Sim {
         for (let k = 0; k < e.i.length; k++) { e.sum[k] += e.i[k] * dt; e.sq[k] += e.i[k] * e.i[k] * dt; }
       }
       for (let i = 0; i < this.vSum.length; i++) this.vSum[i] += this.volt(i) * dt;
+      this.gather(dt);
       this.t += dt; this.wSum += dt; this.steps++; if (this.probe) this.probe(this);
       this.moving = S.moving;
       this.trapOk = this.event || S.ring ? 0 : (this.trapOk || 0) + 1;
@@ -152,11 +198,13 @@ export class Sim {
   advance(simDt, budget = 14) {
     const end = this.t + simDt, wall = performance.now();
     this.wSum = 0; this.vSum.fill(0); for (const e of this.els) { e.sum.fill(0); e.sq.fill(0); }
+    if (!this.win) this.clearWindow();
     let guard = 0;
     while (this.t < end - 1e-10 && !this.failed) {
       if ((++guard & 31) === 0 && performance.now() - wall > budget) break;
       const u = this.uno, unoOn = this.unoEl && this.unoEl.on;
-      let tEv = end;
+      if (this.win && this.t >= this.wEnd - 1e-9) { this.publish(); this.clearWindow(); this.qReady = true; }
+      let tEv = this.win ? Math.min(end, this.wEnd) : end;
       if (this.unoEl) {
         if (unoOn) {
           if (this.wasOff) { this.uno.reset(); this.unoT0 = this.t; this.wasOff = false; }
@@ -168,7 +216,7 @@ export class Sim {
           if (w > this.t + 1e-9) tEv = Math.min(tEv, w); else if (u.gen) tEv = Math.min(tEv, this.t + (u.dirty ? 4e-6 : 2e-5));
         } else this.wasOff = true;
       }
-      let cap = Infinity;
+      let cap = this.probe && this.probeDt ? this.probeDt : Infinity;
       for (const e of this.els) {
         const ne = e.part.type === 'uno' ? (unoOn ? e.nextEvent(this.t - this.unoT0) + this.unoT0 : Infinity) : e.nextEvent(this.t);
         if (ne > this.t + 1e-10 && ne < tEv) tEv = ne;
@@ -186,6 +234,7 @@ export class Sim {
     const w = this.wSum || 1;
     for (const e of this.els) for (let k = 0; k < e.sum.length; k++) { e.mean[k] = e.sum[k] / w; e.rms[k] = Math.sqrt(e.sq[k] / w); }
     for (let i = 0; i < this.vSum.length; i++) this.vMean[i] = this.vSum[i] / w;
+    if (!this.win || !this.qReady) this.publish();
     return this.wSum;
   }
   // Liegt an dieser Stelle eine Schaltflanke (PWM, Rechteck, Ton)?

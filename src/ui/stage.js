@@ -1,10 +1,11 @@
 // Werkbank: zeichnet den Aufbau und nimmt alle Eingaben entgegen
-import { U, key, dist, wireCurve } from '../core/geom.js';
+import { U, key, dist, rotate, wireCurve } from '../core/geom.js';
 import { SHAPE, terminals, kindOf, bodyCenter, isStand } from '../core/terminals.js';
 import { DEFS, EXTRA_DEFS, drawPart, wireSvg, updatePart, curveD } from '../parts/draw.js';
 import { makePart } from '../core/build.js';
 import { byId, isWire, sockets, occupancy, ends, setEnd, shiftWithAll, settle, freeIn, addWire, clashes, bounds, turn, remove, duplicate, clipped } from '../core/edit.js';
 import { CATALOG, si, pinNames } from '../parts/catalog.js';
+import { netText, curText, dropText, wireText } from './werte.js';
 import { app, on, emit, commit, select, setProp, snapshot, changed, toast } from './app.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -28,11 +29,11 @@ const local = (e) => { const r = root.getBoundingClientRect(); return [e.clientX
 export function zoomAt(f, sx = view.w / 2, sy = view.h / 2) {
   const k = Math.min(4, Math.max(0.16, view.k * f)); f = k / view.k;
   // view.x bezieht sich auf den Nullpunkt der ungekippten Ebene
-  view.x = sx - (sx - view.x) * f; view.y = sy - (sy - view.y) * f; view.k = k; applyView();
+  view.x = sx - (sx - view.x) * f; view.y = sy - (sy - view.y) * f; view.k = k; view.auto = false; applyView();
 }
 let anim;
 function animateTo(t, ms = 420) {
-  cancelAnimationFrame(anim); const s = { ...view }, t0 = performance.now(); if (reduce.matches) ms = 1;
+  view.auto = false; cancelAnimationFrame(anim); const s = { ...view }, t0 = performance.now(); if (reduce.matches) ms = 1;
   const f = (now) => { const u = Math.min(1, (now - t0) / ms), e = 1 - (1 - u) ** 4; for (const k in t) view[k] = s[k] + (t[k] - s[k]) * e; applyView(); if (u < 1) anim = requestAnimationFrame(f); };
   anim = requestAnimationFrame(f);
 }
@@ -43,7 +44,8 @@ export function fit(instant, box) {
   const W = Math.abs(Math.cos(a)) * bw + Math.abs(Math.sin(a)) * bh, H = (Math.abs(Math.sin(a)) * bw + Math.abs(Math.cos(a)) * bh) * sq + tilt * 180;
   const k = Math.min(2.2, Math.max(0.16, Math.min((view.w - pad * 2) / W, (view.h - pad * 2) / H)));
   const t = { px: cx, py: cy, k, x: view.w / 2 - k * cx, y: view.h / 2 - k * cy + tilt * 60 * k, tilt };
-  if (instant) { Object.assign(view, t); applyView(); } else animateTo(t, 560);
+  if (instant) { cancelAnimationFrame(anim); Object.assign(view, t); applyView(); } else animateTo(t, 560);
+  view.auto = true; view.box = box; // bleibt eingepasst, bis jemand selbst schiebt oder zoomt
 }
 
 // ---------- Zeichnen ----------
@@ -93,20 +95,19 @@ export function aim(ids) { targets = ids || []; overlay(); }
 function showTip(sx, sy) {
   if (!hover || drag) { tip.hidden = true; return; }
   if (sx !== undefined) { hover.sx = sx; hover.sy = sy; }
-  const { sim } = app, f = (net) => si(sim.vMean?.[net] ?? 0, 'V'); let t = '';
+  const { sim } = app, f = (net) => netText(sim, net); let t = '';
   if (hover.c) {
     const { h, p, k } = hover.c, net = sim.nl?.netAt(hover.c.x, hover.c.y);
     t = h ? (h.strip ? `Loch ${h.name.replace(/^([+-])o/, '$1 oben, ').replace(/^([+-])u/, '$1 unten, ').replace('-', '−')}` : `Pin ${h.name.replace(/^GND\d/, 'GND').replace(/^D/, '')}`) : isWire(p) ? 'Kabelende' : `${CATALOG[p.type].name}, ${pinNames(p)[k]}`;
     if (net >= 0 && sim.idx[net] !== undefined && sim.vMean) t += `<b class="u">${f(net)}</b>`;
   } else if (hover.id) {
     const o = byId(app.c, hover.id); if (!o) return;
-    if (isWire(o)) { t = 'Kabel'; const I = sim.flows?.('mean').wire.get(o.id) || 0, n = sim.nl.netAt(...o.a); if (app.view === 'strom') t += `<b class="i">${si(Math.abs(I) < 1e-7 ? 0 : Math.abs(I), 'A')}</b><b class="u">${n >= 0 ? f(n) : ''}</b>`; }
-    else { const c = CATALOG[o.type], l = c.label?.(o.props); t = `${c.name}${l ? `, ${l}` : ''}`; const e = sim.elById.get(o.id); if (app.view === 'strom' && e && e.n.length === 2) t += `<b class="i">${si(show(Math.abs(e.mean[0]), e.rms[0]), 'A')}</b><b class="u">${si(Math.abs(sim.vMean[e.n[0]] - sim.vMean[e.n[1]]), 'V')}</b>`; if (sim.st(o.id).broken) t += '<b class="bad">kaputt</b>'; }
+    if (isWire(o)) { t = 'Kabel'; const n = sim.nl.netAt(...o.a); if (app.view === 'strom') t += `<b class="i">${wireText(sim, o.id)}</b><b class="u">${n >= 0 ? f(n) : ''}</b>`; }
+    else { const c = CATALOG[o.type], l = c.label?.(o.props); t = `${c.name}${l ? `, ${l}` : ''}`; const e = sim.elById.get(o.id); if (app.view === 'strom' && e && e.n.length === 2) t += `<b class="i">${curText(e)}</b><b class="u">${dropText(e)}</b>`; if (sim.st(o.id).broken) t += '<b class="bad">kaputt</b>'; }
   }
   if (tip.__t !== t) { tip.__t = t; tip.innerHTML = t; }
   tip.hidden = !t; const w = tip.offsetWidth; tip.style.transform = `translate(${Math.min(view.w - w - 8, Math.max(8, hover.sx + 14))}px,${hover.sy > 60 ? hover.sy - 38 : hover.sy + 22}px)`;
 }
-export const show = (m, r) => { const x = m > 0.7 * r ? m : r; return x < 1e-7 ? 0 : x; };
 
 // ---------- Eingaben ----------
 const reach = (e) => Math.max(0.5, (e.pointerType === 'touch' ? 17 : 8) / (U * view.k));
@@ -115,7 +116,7 @@ const snap = (pt, r, skip) => { const c = nearest(pt, r, skip); return c ? { x: 
 
 function down(e) {
   if (e.button > 1) return;
-  if (e.target.closest?.('.quick, .hud')) return;
+  if (e.target.closest?.('.quick, .hud, .empty')) return;
   root.focus({ preventScroll: true });
   if (root.classList.contains('picking')) { const c = nearest(unproj(...local(e)), 1.2); if (c) emit('probe', { x: c.x, y: c.y, name: c.h ? (c.h.strip ? `Loch ${c.h.name.replace('-', '−')}` : `Pin ${c.h.name.replace(/^D/, '')}`) : 'Anschluss' }); e.preventDefault(); return; }
   const s = local(e); ptrs.set(e.pointerId, s); root.setPointerCapture(e.pointerId); cancelAnimationFrame(anim);
@@ -125,6 +126,7 @@ function down(e) {
   if (e.button === 1 || e.altKey) { drag = { ...base, kind: 'pan', v: { ...view } }; return; }
   const id = e.target.closest?.('[data-id]')?.dataset.id, o = id && byId(app.c, id), host = !o || o.type === 'board' || o.type === 'uno';
   const press = o && pressable(o, e, pt);
+  if (o?.type === 'pot' && e.target.closest('.knob') && !placing && !pend) { const q = rotate(2, -1.8, o.rot), c = [o.x + q[0], o.y + q[1]]; drag = { ...base, kind: 'turn', o, c, a: Math.atan2(pt[1] - c[1], pt[0] - c[0]), pos: o.props.pos, tap: o.id }; return; }
   if (app.view === 'strom') { drag = { ...base, kind: 'look', id, press, v: { ...view } }; if (press) press.down(); return; }
   if (placing) { placing.at = pt; drag = { ...base, kind: 'place' }; movePlacing(pt, e); return; }
   const hd = e.target.dataset?.handle;
@@ -135,10 +137,12 @@ function down(e) {
     if (occ && c.h) { const m = occ.map(({ id: i, k }) => [byId(app.c, i), k]).find(([q]) => isWire(q) || q.ends); if (m && (host || o === m[0])) { drag = { ...base, kind: 'end', o: m[0], k: m[1], before: JSON.stringify(app.c), tap: m[0].id }; return; } }
     else if (host || o?.id === c.p?.id) {
       if (c.p && !app.wireMode && (isWire(c.p) || kindOf(c.p.type) === 'leads')) { drag = { ...base, kind: 'end', o: c.p, k: c.k, before: JSON.stringify(app.c), tap: c.p.id }; return; }
+      if (base.touch && !app.wireMode && host) { drag = { ...base, kind: 'pan', v: { ...view }, from: c, tap: c.p?.id }; return; } // mit dem Finger: wischen schiebt, tippen setzt ein Kabel
       drag = { ...base, kind: 'wire', from: c, tap: c.p?.id, color: 'gelb' }; return;
     }
   }
   if (app.wireMode && host) { drag = { ...base, kind: 'wire', from: snap(pt, 0.9), color: 'gelb' }; return; }
+  if (o && base.touch && host && !press && !app.sel.has(o.id)) { drag = { ...base, kind: 'pan', v: { ...view }, tap: o.id }; return; }
   if (o) { drag = { ...base, kind: isWire(o) ? 'bend' : 'part', o, tap: o.id, press, add: e.shiftKey, before: JSON.stringify(app.c), dx: 0, dy: 0 }; if (press) press.down(); return; }
   drag = { ...base, kind: 'pan', v: { ...view }, clear: true };
 }
@@ -158,7 +162,11 @@ function move(e) {
   const mvd = Math.hypot(s[0] - drag.s[0], s[1] - drag.s[1]);
   if (!drag.moved) { if (mvd < (drag.touch ? 9 : 4)) return; drag.moved = true; hover = null; tip.hidden = true; root.classList.add('dragging'); if (drag.press && drag.kind === 'part') drag.press.up(false); if (drag.press && drag.kind !== 'look') drag.press = null; if (drag.kind === 'look' && !drag.press) drag.kind = 'pan'; }
   const pt = unproj(...s);
-  if (drag.kind === 'pan') { view.x = drag.v.x + s[0] - drag.s[0]; view.y = drag.v.y + s[1] - drag.s[1]; applyView(); }
+  if (drag.kind === 'pan') { view.auto = false; view.x = drag.v.x + s[0] - drag.s[0]; view.y = drag.v.y + s[1] - drag.s[1]; applyView(); }
+  else if (drag.kind === 'turn') {
+    const a = Math.atan2(pt[1] - drag.c[1], pt[0] - drag.c[0]); let da = a - drag.a; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; drag.a = a;
+    if (!drag.snap) { snapshot(); drag.snap = true; } drag.pos += da / (1.5 * Math.PI); const o = byId(app.c, drag.o.id); if (o) setProp(o.id, 'pos', Math.round(Math.min(1, Math.max(0, drag.pos)) * 100) / 100, true); drag.pos = Math.min(1.08, Math.max(-0.08, drag.pos));
+  }
   else if (drag.kind === 'place') movePlacing(pt, e);
   else if (drag.kind === 'wire') { const t = snap(pt, 0.9); drag.to = t; drag.color = wireTint(drag.from, t); overlay(); }
   else if (drag.kind === 'end') { drag.undoable = true; const t = snap(pt, 0.9, drag.o.id); const old = ends(drag.o)[drag.k]; if (key(...old) !== key(t.x, t.y)) { setEnd(drag.o, drag.k, [t.x, t.y]); if (drag.o.bend) delete drag.o.bend; render(); } }
@@ -192,7 +200,9 @@ function up(e) {
   const d = drag; drag = null; root.classList.remove('dragging'); const pt = unproj(...local(e));
   if (d.press) d.press.up(!d.moved && e.type === 'pointerup');
   if (e.type === 'pointercancel') { if (d.before && d.undoable) { app.c = JSON.parse(d.before); changed(); } overlay(); return; }
+  if (d.kind === 'turn') { if (!d.moved) select([d.o.id]); return; }
   if (d.kind === 'look') { select(d.id && byId(app.c, d.id)?.type !== 'board' ? [d.id] : []); return; }
+  if (d.kind === 'pan' && !d.moved && d.from) d.kind = 'wire'; else if (d.kind === 'pan' && !d.moved && d.tap) { select([d.tap]); return; }
   if (d.kind === 'pan') { if (!d.moved && d.clear) select([]); if (!d.moved && app.view === 'strom') select([]); return; }
   if (d.kind === 'place') { dropPlacing(pt, e.shiftKey); return; }
   if (!d.moved) {
@@ -275,7 +285,7 @@ export function keys(e) {
   if (e.key.toLowerCase() === 'r') { if (placing) { const p = placing.p; turn(p); ghosts && overlay(); return true; } if (ids.length) { turnSel(); return true; } }
   if (e.key.toLowerCase() === 'w') { app.wireMode = !app.wireMode; emit('mode'); return true; }
   const a = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-  if (a) { if (!ids.length) { view.x -= a[0] * 60; view.y -= a[1] * 60; applyView(); return true; } const b = JSON.stringify(app.c); shiftWithAll(app.c, ids, ...a); if (ids.some((id) => { const o = byId(app.c, id); return o && !isWire(o) && o.type !== 'board' && o.type !== 'uno' && clashes(app.c, [id]); }) || overBoards()) { app.c = JSON.parse(b); render(); toast('Dort steckt schon etwas.'); return true; } app.undo.push(b); app.redo.length = 0; changed(); return true; }
+  if (a) { if (!ids.length) { view.auto = false; view.x -= a[0] * 60; view.y -= a[1] * 60; applyView(); return true; } const b = JSON.stringify(app.c); shiftWithAll(app.c, ids, ...a); if (ids.some((id) => { const o = byId(app.c, id); return o && !isWire(o) && o.type !== 'board' && o.type !== 'uno' && clashes(app.c, [id]); }) || overBoards()) { app.c = JSON.parse(b); render(); toast('Dort steckt schon etwas.'); return true; } app.undo.push(b); app.redo.length = 0; changed(); return true; }
   return false;
 }
 export function delSel() { const ids = [...app.sel]; if (ids.length) commit((c) => remove(c, ids)); emit('sel'); }
@@ -292,10 +302,10 @@ export function initStage(r) {
   root = r; svg = el('svg', { class: 'world', 'aria-hidden': 'true' }); const ds = el('svg', { class: 'defs', width: 0, height: 0, 'aria-hidden': 'true' }); ds.innerHTML = `<defs>${DEFS}${EXTRA_DEFS}</defs>`; document.body.append(ds);
   world = el('g'); gBoard = el('g'); gLie = el('g'); gPart = el('g'); gWire = el('g'); gOver = el('g', { class: 'over' }); world.append(gBoard, gLie, gWire, gPart, gOver); night = el('rect', { class: 'night', width: '100%', height: '100%' }); svg.append(world, night);
   root.prepend(svg); tip = root.querySelector('.tip'); quick = root.querySelector('.quick');
-  new ResizeObserver(() => { const b = root.getBoundingClientRect(); if (!b.width) return; const first = !view.ready; view.x += (b.width - view.w) / 2; view.y += (b.height - view.h) / 2; view.w = b.width; view.h = b.height; view.ready = true; if (first) fit(true); else applyView(); }).observe(root);
+  new ResizeObserver(() => { const b = root.getBoundingClientRect(); if (!b.width) return; const first = !view.ready; view.x += (b.width - view.w) / 2; view.y += (b.height - view.h) / 2; view.w = b.width; view.h = b.height; view.ready = true; if (first) fit(true); else if (view.auto) fit(true, view.box); else applyView(); }).observe(root);
   root.addEventListener('pointerdown', down); root.addEventListener('pointermove', move); root.addEventListener('pointerup', up); root.addEventListener('pointercancel', up);
   root.addEventListener('pointerleave', () => { if (!drag) { hover = null; tip.hidden = true; overlay(); } });
-  root.addEventListener('wheel', (e) => { if (e.target.closest('.quick, .hud')) return; e.preventDefault(); cancelAnimationFrame(anim); const s = local(e); if (e.ctrlKey || e.metaKey || (Math.abs(e.deltaY) >= 100 && !e.deltaX)) zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016)), ...s); else { view.x -= e.deltaX; view.y -= e.deltaY; applyView(); } }, { passive: false });
+  root.addEventListener('wheel', (e) => { if (e.target.closest('.quick, .hud')) return; e.preventDefault(); cancelAnimationFrame(anim); const s = local(e); if (e.ctrlKey || e.metaKey || (Math.abs(e.deltaY) >= 100 && !e.deltaX)) zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016)), ...s); else { view.auto = false; view.x -= e.deltaX; view.y -= e.deltaY; applyView(); } }, { passive: false });
   root.addEventListener('dblclick', (e) => { if (!e.target.closest?.('[data-id]')) fit(); });
   on('circuit sel', () => { render(); placeQuick(); }); on('open', () => fit(!view.ready)); on('view tilt', () => { disarm(); hover = null; tip.hidden = true; if (app.view !== 'nachschlagen') { overlay(); if (app.tilt || view.tilt) fit(); } }); on('mode', () => root.classList.toggle('wiremode', app.wireMode));
   void snapshot;

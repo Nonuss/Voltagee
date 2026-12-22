@@ -7,7 +7,8 @@ import { byId, isWire, bounds, sanitize } from '../core/edit.js';
 import { SHAPE, terminals } from '../core/terminals.js';
 import { U, key } from '../core/geom.js';
 import { icon } from './icons.js';
-import { arm, armed, dragIn, disarm, zoomAt, fit, delSel, copySel, turnSel, flipSel, aim, showGhost, goTo, fieldText, show } from './stage.js';
+import { arm, armed, dragIn, disarm, zoomAt, fit, delSel, copySel, turnSel, flipSel, aim, showGhost, goTo, fieldText } from './stage.js';
+import { netText, curText, dropText, wireText, alternating } from './werte.js';
 import { showTab, drawer, gotoLine } from './code.js';
 import { setSound } from './sound.js';
 import { advise } from '../advisor/index.js';
@@ -35,7 +36,7 @@ export function initBar() {
 export function toggleRun() { app.running = !app.running; emit('run'); }
 function bar() {
   document.querySelectorAll('.views a').forEach((a) => (a.dataset.v === app.view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
-  const r = $('[data-t=run]'); r.innerHTML = icon(app.running ? 'pause' : 'play'); r.setAttribute('aria-label', app.running ? 'Anhalten' : 'Weiterlaufen'); r.title = app.running ? 'Anhalten (Leertaste)' : 'Weiterlaufen (Leertaste)';
+  for (const r of document.querySelectorAll('[data-t=run], [data-h=run]')) { r.innerHTML = icon(app.running ? 'pause' : 'play'); r.setAttribute('aria-label', app.running ? 'Anhalten' : 'Weiterlaufen'); r.title = app.running ? 'Anhalten (Leertaste)' : 'Weiterlaufen (Leertaste)'; }
   const s = $('[data-t=sound]'); s.innerHTML = icon(app.sound ? 'speaker-high' : 'speaker-slash'); s.setAttribute('aria-label', app.sound ? 'Ton ausschalten' : 'Ton einschalten'); s.title = s.getAttribute('aria-label');
   $('[data-t=undo]').disabled = !app.undo.length; $('[data-t=redo]').disabled = !app.redo.length;
 }
@@ -87,7 +88,7 @@ export function refresh(force) {
   list = advise(app); const s = JSON.stringify(list.map((x) => [x.id, x.level, x.title, x.text, x.fixes?.map((f) => f.label)])); if (s === sig && !force) return; if (s === sig) return; sig = s;
   const bad = list.some((x) => x.level === 'fehler'), warn = list.some((x) => x.level === 'warnung'), idle = !app.c.parts.length;
   $('.adv h2').textContent = idle ? 'So fängst du an' : bad ? 'Das fehlt noch' : warn ? 'Das solltest du ändern' : 'Funktioniert. Das passt dazu';
-  $('.advlist').innerHTML = list.map((x) => `<article class="ad ${x.level}" data-adv="${esc(x.id)}"><h3>${icon(LV[x.level][0])}<span>${x.title}</span></h3><p>${x.text}</p><div class="fx">${(x.fixes || []).map((f, i) => `<button class="btn${i || x.level === 'idee' ? '' : ' pri'}" data-fix="${i}">${f.label}</button>`).join('')}${x.lex ? `<a href="#/nachschlagen/${x.lex}">Warum ist das so?</a>` : ''}</div></article>`).join('') || '<p class="calm">Alles in Ordnung. Schalte auf „Strom“ und sieh zu, was in der Schaltung passiert.</p>';
+  $('.advlist').innerHTML = list.map((x) => `<article class="ad ${x.level}" data-adv="${esc(x.id)}"><h3>${icon(LV[x.level][0])}<span>${x.title}</span></h3><p>${x.text}</p><div class="fx">${(x.fixes || []).map((f, i) => `<button class="btn${i || x.level === 'idee' ? '' : ' pri'}" data-fix="${i}">${f.label}</button>`).join('')}${x.lex ? `<a href="#/nachschlagen/${x.lex}">Warum ist das so?</a>` : ''}</div></article>`).join('') || (idle ? '<p class="calm">Sobald etwas auf der Werkbank liegt, steht hier, was noch fehlt und wie du es mit einem Klick ergänzt.</p>' : '') || '<p class="calm">Alles in Ordnung. Schalte auf „Strom“ und sieh zu, was in der Schaltung passiert.</p>';
   document.documentElement.classList.toggle('needs-help', bad || warn); emit('advice', list);
 }
 export const adviceList = () => list;
@@ -115,13 +116,13 @@ function inspector(force) {
 }
 export function live() {
   const box = $('.ins'), dl = $('.live', box); if (!dl || app.sel.size !== 1) return; const o = byId(app.c, [...app.sel][0]), { sim } = app; if (!o || !sim.vMean) return; let rows = [];
-  const V = (n) => (n >= 0 ? si(Math.abs(sim.vMean[n]) < 5e-4 ? 0 : sim.vMean[n], 'V').replace('-', '−') : 'frei');
-  if (isWire(o)) { const I = Math.abs(sim.flows('mean').wire.get(o.id) || 0); rows = [['Strom', si(I < 2e-7 ? 0 : I, 'A'), 'i'], ['Spannung gegen GND', V(sim.nl.netAt(...o.a)), 'u']]; }
+  const V = (n) => (n >= 0 ? netText(sim, n) : 'frei');
+  if (isWire(o)) { rows = [['Strom', wireText(sim, o.id), 'i'], ['Spannung gegen GND', V(sim.nl.netAt(...o.a)), 'u']]; }
   else {
     const e = sim.elById.get(o.id), st = sim.st(o.id), say = $('.say', box); if (say) { const t = st.broken ? `${st.broken}` : explain(o, e, sim); if (say.__t !== t) { say.__t = t; say.innerHTML = st.broken ? `<strong>Kaputt: ${esc(t)}</strong> <button class="btn sm pri" data-i="heal">Neues Teil einsetzen</button>` : t; say.classList.toggle('bad', !!st.broken); } }
-    if (e && e.n.length === 2) { const u = sim.vMean[e.n[0]] - sim.vMean[e.n[1]], I = show(Math.abs(e.mean[0]), e.rms[0]); rows = [['Spannung', si(Math.abs(u) < 5e-4 ? 0 : Math.abs(u), 'V'), 'u'], ['Strom', si(I < 2e-7 ? 0 : I, 'A'), 'i']]; const P = o.type === 'resistor' ? e.rms[0] ** 2 * o.props.r : Math.abs(u * e.mean[0]); if (!['elko', 'kerko', 'meter', 'coil'].includes(o.type)) rows.push(['Leistung', si(P < 1e-7 ? 0 : P, 'W')]); }
+    if (e && e.n.length === 2) { rows = [['Spannung', dropText(e), 'u'], ['Strom', curText(e), 'i']]; const P = Math.abs(e.q.P); if (!['elko', 'kerko', 'meter', 'coil'].includes(o.type)) rows.push(['Leistung', si(P < 1e-7 ? 0 : P, 'W')]); }
     else if (e && o.type !== 'uno') rows = pinNames(o).map((n, i) => [n, V(e.n[i]), 'u']);
-    else if (e) rows = [['Versorgung', si(st.v5 || 0, 'V'), 'u'], ['Strom aus dem 5-V-Pin', si(Math.max(0, Math.abs(e.mean[e.n5 ?? 13] || 0)), 'A'), 'i']];
+    else if (e) rows = [['Versorgung', si(st.v5 || 0, 'V'), 'u'], ['Strom aus dem 5-V-Pin', si(Math.abs(e.q.m[e.n5 ?? 13] || 0), 'A'), 'i']];
   }
   const h = rows.map(([a, b, c]) => `<div><dt>${a}</dt><dd class="${c || ''}">${b}</dd></div>`).join(''); if (dl.__h !== h) { dl.__h = h; dl.innerHTML = h; }
 }
@@ -147,6 +148,7 @@ function lesen() {
   $('.lesen').innerHTML = `<div class="advhead"><h2>So liest du das Bild</h2><button class="ib close" data-close aria-label="Schließen">${icon('x')}</button></div>
   <div class="ramp"><div class="rb" style="background:linear-gradient(90deg,${[0, 0.15, 0.3, 0.46, 0.62, 0.8, 1].map(ramp).join(',')})"></div><div class="rl"><span>0 V</span><span class="rmax"></span></div></div>
   <p>Die <b>Farbe</b> zeigt die Spannung an dieser Stelle. Das <b>Tempo</b> der Punkte zeigt, wie viel Strom fließt.</p>
+  <p class="acnote" hidden>Das Zeichen ~ steht für Wechselstrom. Die Zahl dahinter ist der Effektivwert, also der Gleichstrom, der gleich viel Wärme erzeugen würde.</p>
   <div class="flds"><div class="row"><label for="sp">Zeit</label><select id="sp">${SPEEDS.map(([v, t]) => `<option value="${v}"${v === app.speed ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
   <div class="row"><label for="hoehe">Spannung als Höhe</label><input type="checkbox" class="sw" id="hoehe"${app.tilt ? ' checked' : ''}></div><div class="row"><label for="werte">Messwerte zeigen</label><input type="checkbox" class="sw" id="werte"${app.values ? ' checked' : ''}></div><div class="row"><label for="elek">Weg der Elektronen zeigen</label><input type="checkbox" class="sw" id="elek"${app.electrons ? ' checked' : ''}></div></div>
   <p class="enote">${app.electrons ? 'Elektronen sind negativ geladen und wandern von Minus nach Plus.' : 'Technisch zeichnet man den Strom von Plus nach Minus. Die Elektronen selbst wandern andersherum.'} In echten Kabeln kriechen sie mit weniger als einem Millimeter pro Sekunde. Trotzdem geht das Licht sofort an, weil sie das ganze Kabel schon füllen und alle gleichzeitig losgeschoben werden. <a href="#/nachschlagen/strom">Mehr zum Strom</a></p>`;
@@ -156,16 +158,16 @@ function lesenAct(e) {
   if (i.id === 'sp') { app.speed = +i.value; emit('speed'); } if (i.id === 'hoehe') { app.tilt = i.checked; emit('tilt'); } if (i.id === 'werte') app.values = i.checked; if (i.id === 'elek') { app.electrons = i.checked; const y = $('.side').scrollTop; lesen(); $('.side').scrollTop = y; $('#elek').focus(); }
 }
 let rm = '';
-export function tickSide() { live(); if (app.view === 'strom') { const t = si(scale.max, 'V', 2); if (t !== rm || !$('.rmax')?.textContent) { rm = t; const m = $('.rmax'); if (m) m.textContent = t; } } }
+export function tickSide() { live(); if (app.view === 'strom') { const t = si(scale.max, 'V', 2); if (t !== rm || !$('.rmax')?.textContent) { rm = t; const m = $('.rmax'); if (m) m.textContent = t; } const a = $('.acnote'); if (a) a.hidden = !alternating(app.sim); } }
 
 // ---------- Leisten auf der Werkbank, Handy ----------
 export function sheet(n) { const d = document.documentElement; if (d.dataset.sheet === n || !n) delete d.dataset.sheet; else d.dataset.sheet = n; document.querySelectorAll('.dock button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.s === d.dataset.sheet)); if (n !== 'code' && drawer.open && matchMedia('(max-width: 899px)').matches) showTab('code', false); if (d.dataset.sheet === 'code') showTab('code', true); }
 export function initHud() {
-  $('.hud').innerHTML = `<button class="ib wm" data-h="wire" aria-pressed="false" title="Kabel ziehen (W)" aria-label="Kabel ziehen">${icon('plugs-connected')}</button><i></i><button class="ib" data-h="in" title="Vergrößern" aria-label="Vergrößern">${icon('plus')}</button><button class="ib" data-h="out" title="Verkleinern" aria-label="Verkleinern">${icon('minus')}</button><button class="ib" data-h="fit" title="Alles zeigen" aria-label="Alles zeigen">${icon('arrows-out')}</button>`;
-  $('.hud').onclick = (e) => { const h = e.target.closest('[data-h]')?.dataset.h; if (h === 'in') zoomAt(1.3); if (h === 'out') zoomAt(1 / 1.3); if (h === 'fit') fit(); if (h === 'wire') { app.wireMode = !app.wireMode; emit('mode'); } };
+  $('.hud').innerHTML = `<button class="ib wm" data-h="wire" aria-pressed="false" title="Kabel ziehen (W)" aria-label="Kabel ziehen">${icon('plugs-connected')}</button><i></i><button class="ib" data-h="in" title="Vergrößern" aria-label="Vergrößern">${icon('plus')}</button><button class="ib" data-h="out" title="Verkleinern" aria-label="Verkleinern">${icon('minus')}</button><button class="ib" data-h="fit" title="Alles zeigen" aria-label="Alles zeigen">${icon('arrows-out')}</button><button class="ib" data-h="run"></button>`; bar();
+  $('.hud').onclick = (e) => { const h = e.target.closest('[data-h]')?.dataset.h; if (h === 'in') zoomAt(1.3); if (h === 'out') zoomAt(1 / 1.3); if (h === 'fit') fit(); if (h === 'run') toggleRun(); if (h === 'wire') { app.wireMode = !app.wireMode; emit('mode'); } };
   on('mode', () => { $('.wm').setAttribute('aria-pressed', app.wireMode); hint(app.wireMode ? 'Zieh ein Kabel von einer Stelle zur anderen.' : ''); });
-  $('.dock').innerHTML = [['teile', 'Teile', 'stack'], ['hilfe', 'Hilfe', 'lightbulb'], ['code', 'Code', 'code']].map(([s, l, i]) => `<button data-s="${s}" aria-pressed="false">${icon(i)}<span>${l}</span></button>`).join('');
-  $('.dock').onclick = (e) => { const s = e.target.closest('[data-s]')?.dataset.s; if (s) sheet(s); };
+  $('.dock').innerHTML = [['teile', 'Teile', 'stack'], ['hilfe', 'Hilfe', 'lightbulb'], ['code', 'Code', 'code'], ['teilen', 'Teilen', 'share-network']].map(([s, l, i]) => `<button data-s="${s}" aria-pressed="false">${icon(i)}<span>${l}</span></button>`).join('');
+  $('.dock').onclick = (e) => { const s = e.target.closest('[data-s]')?.dataset.s; if (s === 'teilen') shareSheet(); else if (s) sheet(s); };
   document.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) sheet(''); });
   on('view', () => { sheet(''); hint(''); $('.dock [data-s=hilfe] span').textContent = app.view === 'strom' ? 'Lesen' : 'Hilfe'; $('.dock [data-s=teile]').hidden = app.view !== 'bauen'; });
   on('hint', hint);

@@ -57,7 +57,7 @@ export const recipe = {
   servo(k, p) { toGnd(k, p, 0); toPlus(k, p, 1); if (k.loose(p, 2)) k.link(p, 2, k.pin(k.freePin('pwm'))); },
   button(k, p) { k.seat(p); if (k.loose(p, 0)) toPin(k, p, 0, k.freePin(2)); toGnd(k, p, 1); },
   slide(k, p) { k.seat(p); if (k.loose(p, 1)) toPin(k, p, 1, k.freePin(4)); toGnd(k, p, 0); toPlus(k, p, 2); },
-  pot(k, p) { k.seat(p); toPlus(k, p, 0); if (k.uno && k.loose(p, 1)) toPin(k, p, 1, k.freePin('a')); toGnd(k, p, 2); },
+  pot(k, p) { k.seat(p); toPlus(k, p, 2); if (k.uno && k.loose(p, 1)) toPin(k, p, 1, k.freePin('a')); toGnd(k, p, 0); },
   ldr(k, p) { k.seat(p); sensor(k, p); }, ntc(k, p) { k.seat(p); sensor(k, p); },
   tmp36(k, p) { k.seat(p); toPlus(k, p, 0); if (k.loose(p, 1)) toPin(k, p, 1, k.freePin('a')); toGnd(k, p, 2); },
   sonar(k, p) { k.seat(p); toPlus(k, p, 0); if (k.loose(p, 1)) toPin(k, p, 1, k.freePin(7)); if (k.loose(p, 2)) toPin(k, p, 2, k.freePin(6)); toGnd(k, p, 3); },

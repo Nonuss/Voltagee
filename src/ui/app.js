@@ -1,6 +1,6 @@
 // Zustand der Anwendung: Aufbau, Auswahl, Rückgängig, Speichern
 import { Sim } from '../core/sim.js';
-import { emptyCircuit } from '../core/build.js';
+import { emptyCircuit, DEFAULT_CODE } from '../core/build.js';
 import { sanitize } from '../core/edit.js';
 
 const L = {};
@@ -20,16 +20,18 @@ export function changed() {
   for (const id of app.sel) if (!app.c.parts.some((p) => p.id === id) && !app.c.wires.some((w) => w.id === id)) app.sel.delete(id);
   app.sim.setCircuit(app.c); save(); emit('circuit');
 }
+// Leerer Code ist kein Fehler, dann läuft einfach ein leeres Programm
+const load = (code) => (code?.trim() ? app.sim.setCode(code) : (app.sim.setCode(DEFAULT_CODE), null));
 export function snapshot() { app.undo.push(JSON.stringify(app.c)); if (app.undo.length > 120) app.undo.shift(); app.redo.length = 0; }
 export function commit(fn) { snapshot(); const r = fn(app.c); changed(); return r; }
-function restore(from, to) { if (!from.length) return; to.push(JSON.stringify(app.c)); const code = app.c.code; app.c = JSON.parse(from.pop()); changed(); if (app.c.code !== code) { app.sim.setCode(app.c.code); emit('code'); } }
+function restore(from, to) { if (!from.length) return; to.push(JSON.stringify(app.c)); const code = app.c.code; app.c = JSON.parse(from.pop()); changed(); if (app.c.code !== code) { app.codeError = load(app.c.code); emit('code'); } }
 export const undo = () => restore(app.undo, app.redo);
 export const redo = () => restore(app.redo, app.undo);
 export function select(ids) { const n = new Set(ids); if (n.size === app.sel.size && [...n].every((i) => app.sel.has(i))) return; app.sel = n; emit('sel'); }
-export function setCode(code, quiet) { app.c.code = code; app.codeError = app.sim.setCode(code); save(); if (!quiet) emit('code'); emit('compiled'); }
+export function setCode(code, quiet) { app.c.code = code; app.codeError = load(code); save(); if (!quiet) emit('code'); emit('compiled'); }
 export function open(c, title = '') {
   if (app.c.parts.length) snapshot();
-  app.c = c; app.title = title; app.sel.clear(); app.guide = null; app.sim.resetAll(); app.codeError = app.sim.setCode(c.code || ''); changed(); emit('sel'); emit('code'); emit('compiled'); emit('open');
+  app.c = c; app.title = title; app.sel.clear(); app.guide = null; app.sim.resetAll(); app.codeError = load(c.code); changed(); emit('sel'); emit('code'); emit('compiled'); emit('open');
 }
 export function setView(v) { if (app.view === v) return; app.view = v; emit('view'); }
 export function setProp(id, k, v, live) {

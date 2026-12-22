@@ -5,7 +5,8 @@ import { UNO_PINS } from '../core/elements.js';
 import { ledGlow } from '../parts/draw.js';
 import { si } from '../parts/catalog.js';
 import { app, on } from './app.js';
-import { view, proj, show } from './stage.js';
+import { view, proj } from './stage.js';
+import { cur, netVolt, netText } from './werte.js';
 
 const STOPS = [[-0.35, 150, 96, 214], [0, 74, 108, 214], [0.3, 38, 172, 178], [0.62, 240, 200, 74], [1, 255, 104, 66]];
 const LUT = Array.from({ length: 136 }, (_, i) => { const u = i / 100 - 0.35; let k = 1; while (k < STOPS.length - 1 && u > STOPS[k][0]) k++; const [a, b] = [STOPS[k - 1], STOPS[k]], t = (u - a[0]) / (b[0] - a[0]); return [1, 2, 3].map((j) => Math.round(a[j] + (b[j] - a[j]) * t)).join(','); });
@@ -40,10 +41,10 @@ export function drawFlow(dt) {
   const { sim } = app; t += dt; const W = view.w, H = view.h, dpr = Math.min(2, devicePixelRatio || 1);
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H); if (!sim.nl || !sim.vMean) return;
-  const on = app.running && !sim.failed, mv = on ? dt : 0, { wire, strips } = sim.flows('mean'), Vn = sim.vMean;
+  const on = app.running && !sim.failed, mv = on ? dt : 0, { wire, strips } = sim.flows('mean'), Vn = sim.vMean.map((x, i) => (sim.qV.alt[i] ? sim.qV.r[i] : x));
   let hi = 0.8, lo = 0; for (let i = 0; i < Vn.length; i++) if (sim.idx[i] >= 0) { if (Vn[i] > hi) hi = Vn[i]; if (Vn[i] < lo) lo = Vn[i]; }
   const f = 1 - Math.exp(-dt * 5); scale.max += (Math.max(hi, -lo) - scale.max) * f; scale.min = lo; const m = scale.max, zk = 190 / m, k = view.k, sg = app.electrons ? -1 : 1;
-  const ac = sim.els.some((e) => e.rms[0] > 1e-5 && e.rms[0] > 2.5 * Math.abs(e.mean[0])), inst = ac ? sim.flows('i') : null;
+  const ac = sim.fast && sim.els.some((e) => e.q.alt[0]), inst = ac ? sim.flows('i') : null;
   const list = [];
   // Strom, den der Chip an seine Ausgänge weitergibt oder von ihnen aufnimmt
   let src = 0, snk = 0; if (sim.unoEl) UNO_PINS.forEach(([n], k) => { if (/^[DA]\d/.test(n)) { const x = sim.unoEl.mean[k] || 0; if (x < 0) src -= x; else snk += x; } });
@@ -92,7 +93,7 @@ function glows(k) {
     if (p.type === 'led' && !st.broken) radial(x, y, 5.5 * s, hex(ledGlow(p.props.color)), lum(e.mean[0]) * 0.95);
     if (p.type === 'rgb') [[0, '255,74,58'], [2, '75,227,122'], [3, '90,162,255']].forEach(([q, c]) => radial(x, y, 5.5 * s, c, lum(e.mean[q]) * 0.8));
     if (p.type === 'lamp') radial(x, y - 1.4 * s, 8 * s, '255,205,120', Math.max(0, Math.min(1, (st.T - 900) / 1800)) ** 1.6);
-    if (p.type === 'resistor') radial(x, y, 2.6 * s, '255,110,50', Math.min(0.85, (e.rms[0] ** 2 * p.props.r) / 0.35));
+    if (p.type === 'resistor') radial(x, y, 2.6 * s, '255,110,50', Math.min(0.85, e.q.P / 0.35));
     if (p.type === 'coil' || p.type === 'relay' || p.type === 'motor') { const I = e.i[0] || 0, a = Math.min(1, Math.abs(I) / (p.type === 'coil' ? 0.06 : 0.1)); if (a > 0.03) { ctx.strokeStyle = `rgba(150,190,255,${0.5 * a})`; ctx.lineWidth = 1.3; for (let q = 1; q <= 3; q++) { ctx.beginPath(); ctx.ellipse(x, y, (1.6 + q * 0.7) * s, (0.5 + q * 0.62) * s * (0.6 + 0.4 * a), 0, 0, 7); ctx.stroke(); } } }
     if (p.type === 'elko' || p.type === 'kerko') { const u = (sim.vMean[n[0]] || 0) - (sim.vMean[n[1]] || 0), c = Math.round(Math.min(5, (Math.abs(u) / scale.max) * 5)); ctx.globalCompositeOperation = 'source-over'; ctx.font = `600 ${11 * Math.min(1.5, Math.max(0.7, k))}px "Martian Mono Variable", monospace`; ctx.textAlign = 'center'; const d = u >= 0 === terminals(p)[0][0] <= terminals(p)[1][0] ? 1 : -1; for (let q = 0; q < c; q++) { ctx.fillStyle = '#ffb08a'; ctx.fillText('+', x - 0.38 * s * d, y + (q - 1.6) * 0.62 * s); ctx.fillStyle = '#9fb8ff'; ctx.fillText('−', x + 0.38 * s * d, y + (q - 1.6) * 0.62 * s); } ctx.globalCompositeOperation = 'lighter'; }
   }
@@ -101,10 +102,10 @@ function glows(k) {
 function labels(wire, m, zk) {
   const { sim } = app, put = []; ctx.font = '600 11.5px "Martian Mono Variable", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const tag = (x, y, s, c, force) => { const w = ctx.measureText(s).width + 12, b = [x - w / 2, y - 10, w, 20]; if (x < 4 || y < 4 || x > view.w - 4 || y > view.h - 4) return; if (!force && put.some((q) => b[0] < q[0] + q[2] + 3 && b[0] + b[2] + 3 > q[0] && b[1] < q[1] + q[3] + 2 && b[1] + b[3] + 2 > q[1])) return; put.push(b); ctx.fillStyle = 'rgba(8,13,12,.86)'; ctx.beginPath(); ctx.roundRect(...b, 4); ctx.fill(); ctx.fillStyle = c; ctx.fillText(s, x, y + 0.5); };
-  const parts = sim.els.filter((e) => e.part.type !== 'uno' && e.part.type !== 'lcd').map((e) => { let I = 0; e.mean.forEach((x, q) => { const y = show(Math.abs(x), e.rms[q]); if (y > I) I = y; }); return [e, I, e.rms[0] > 1.4 * Math.abs(e.mean[0]) && e.rms[0] > 1e-5]; }).sort((a, b) => app.sel.has(b[0].part.id) - app.sel.has(a[0].part.id) || b[1] - a[1]);
-  for (const [e, I, alt] of parts) { if (I < 5e-7 && !app.sel.has(e.part.id)) continue; const p = e.part, [bx, by] = bodyCenter(p), v = ((sim.vMean[e.n[0]] || 0) + (sim.vMean[e.n[1]] || 0)) / 2, [x, y] = proj(bx, by, kindOf(p.type) === 'leads' ? 0 : v * zk); tag(x, y + (kindOf(p.type) === 'leads' ? 0 : 24 * Math.min(1.3, view.k + 0.2)), `${alt ? '≈ ' : ''}${si(I, 'A')}`, '#7fd6ff', app.sel.has(p.id)); }
+  const parts = sim.els.filter((e) => e.part.type !== 'uno' && e.part.type !== 'lcd').map((e) => { let I = 0, j = 0; e.q.m.forEach((_, q) => { const y = cur(e, q); if (y > I) { I = y; j = q; } }); return [e, I, e.q.alt[j]]; }).sort((a, b) => app.sel.has(b[0].part.id) - app.sel.has(a[0].part.id) || b[1] - a[1]);
+  for (const [e, I, alt] of parts) { if (I < 5e-7 && !app.sel.has(e.part.id)) continue; const p = e.part, [bx, by] = bodyCenter(p), v = ((sim.vMean[e.n[0]] || 0) + (sim.vMean[e.n[1]] || 0)) / 2, [x, y] = proj(bx, by, kindOf(p.type) === 'leads' ? 0 : v * zk); tag(x, y + (kindOf(p.type) === 'leads' ? 0 : 24 * Math.min(1.3, view.k + 0.2)), `${alt ? '~ ' : ''}${si(I, 'A')}`, '#7fd6ff', app.sel.has(p.id)); }
   const nets = new Map(); for (const pa of paths) if (pa.wire) { const o = nets.get(pa.net); if (!o || pa.L > o.L) nets.set(pa.net, pa); }
-  for (const [n, pa] of nets) { if (sim.idx[n] === undefined) continue; const q = pa.pts[pa.pts.length >> 1], v = sim.vMean[n] || 0; tag(...proj(...q, v * zk), si(Math.abs(v) < 5e-4 ? 0 : v, 'V').replace('-', '−'), '#f7cf6b'); }
+  for (const [n, pa] of nets) { if (sim.idx[n] === undefined) continue; const q = pa.pts[pa.pts.length >> 1], v = netVolt(sim, n); tag(...proj(...q, v * zk), netText(sim, n), '#f7cf6b'); }
   void m;
 }
 export function initFlow(canvas) { cv = canvas; ctx = cv.getContext('2d'); on('circuit open', () => rebuild()); on('viewport', () => {}); rebuild(); }

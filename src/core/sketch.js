@@ -160,7 +160,7 @@ export function compileSketch(src) {
     if (eat(v)) return;
     if (v === ';') {
       const prev = toks[p - 1] || peek();
-      err(`In Zeile ${prev.line} fehlt am Ende ein Strichpunkt ( ; ).`, prev.line);
+      err('Am Ende dieser Zeile fehlt ein Strichpunkt ( ; ).', prev.line);
     }
     if (v === '}') err('Eine geschweifte Klammer } fehlt.');
     err(`Hier fehlt ${v}. Gefunden wurde ${show(peek())}.`);
