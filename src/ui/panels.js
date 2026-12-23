@@ -185,14 +185,16 @@ function lageZeigen() { const t = lage(app.sim), box = $('.lage'), s = app.view 
 export function tickSide() { live(); if (app.guide?.tut) guideZiele(); lageZeigen(); if (app.view === 'strom') { const t = si(scale.max, 'V', 2); if (t !== rm || !$('.rmax')?.textContent) { rm = t; const m = $('.rmax'); if (m) m.textContent = t; } const a = $('.acnote'); if (a) a.hidden = !alternating(app.sim); } }
 
 // ---------- Leisten auf der Werkbank, Handy ----------
-export function sheet(n) { const d = document.documentElement; if (d.dataset.sheet === n || !n) delete d.dataset.sheet; else d.dataset.sheet = n; document.querySelectorAll('.dock button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.s === d.dataset.sheet)); if (n !== 'code' && drawer.open && matchMedia('(max-width: 899px)').matches) showTab('code', false); if (d.dataset.sheet === 'code') showTab('code', true); }
+export function sheet(n) { const d = document.documentElement; if (d.dataset.sheet === n || !n) delete d.dataset.sheet; else d.dataset.sheet = n; document.querySelectorAll('.dock button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.s === d.dataset.sheet)); if (n !== 'code' && drawer.open && matchMedia('(max-width: 899px)').matches) showTab('code', false); if (d.dataset.sheet === 'code' && !drawer.open) showTab('code', true); }
 export function initHud() {
   $('.hud').innerHTML = `<button class="ib wm" data-h="wire" aria-pressed="false" title="Kabel ziehen (W)" aria-label="Kabel ziehen">${icon('plugs-connected')}</button><i></i><button class="ib" data-h="in" title="Vergrößern" aria-label="Vergrößern">${icon('plus')}</button><button class="ib" data-h="out" title="Verkleinern" aria-label="Verkleinern">${icon('minus')}</button><button class="ib" data-h="fit" title="Alles zeigen" aria-label="Alles zeigen">${icon('arrows-out')}</button><button class="ib" data-h="run"></button>`; bar();
   $('.hud').onclick = (e) => { const h = e.target.closest('[data-h]')?.dataset.h; if (h === 'in') zoomAt(1.3); if (h === 'out') zoomAt(1 / 1.3); if (h === 'fit') fit(); if (h === 'run') toggleRun(); if (h === 'wire') { app.wireMode = !app.wireMode; emit('mode'); } };
   on('mode', () => { $('.wm').setAttribute('aria-pressed', app.wireMode); hint(app.wireMode ? 'Zieh ein Kabel von einer Stelle zur anderen.' : ''); });
   $('.dock').innerHTML = [['teile', 'Teile', 'stack'], ['hilfe', 'Hilfe', 'lightbulb'], ['code', 'Code', 'code'], ['teilen', 'Teilen', 'share-network']].map(([s, l, i]) => `<button data-s="${s}" aria-pressed="false">${icon(i)}<span>${l}</span></button>`).join('');
-  $('.dock').onclick = (e) => { const s = e.target.closest('[data-s]')?.dataset.s; if (s === 'teilen') shareSheet(); else if (s) sheet(s); };
+  $('.dock').onclick = (e) => { const s = e.target.closest('[data-s]')?.dataset.s; if (s === 'teilen') shareSheet(); else if (s === 'code' && document.documentElement.dataset.sheet !== 'code') showTab('code'); else if (s) sheet(s); };
   document.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) sheet(''); });
+  // Am Handy liegt das Codefeld auf einem eigenen Blatt. Wer es öffnet, soll es auch sehen
+  on('drawer', () => { if (drawer.open && matchMedia('(max-width: 899px)').matches && document.documentElement.dataset.sheet !== 'code') sheet('code'); });
   on('view', () => { sheet(''); hint(''); $('.dock [data-s=hilfe] span').textContent = app.view === 'strom' ? 'Lesen' : 'Hilfe'; $('.dock [data-s=teile]').hidden = app.view !== 'bauen'; });
   on('hint', hint);
 }
