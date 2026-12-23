@@ -8,12 +8,12 @@ export class SketchError extends Error {
 const TYPES = {
   int: 'i16', short: 'i16', int16_t: 'i16', word: 'u16', uint16_t: 'u16', size_t: 'u16',
   long: 'i32', int32_t: 'i32', uint32_t: 'u32', byte: 'u8', uint8_t: 'u8', char: 'char', int8_t: 'i8',
-  bool: 'bool', boolean: 'bool', float: 'f', double: 'f', String: 'str', void: 'void',
+  bool: 'bool', boolean: 'bool', float: 'f', double: 'f', String: 'str', void: 'void', auto: 'auto',
   Servo: 'Servo', LiquidCrystal_I2C: 'LCD',
 };
 const SIZE = { i16: 2, u16: 2, i32: 4, u32: 4, u8: 1, i8: 1, char: 1, bool: 1, f: 4 };
 const LIBS = { 'Servo.h': 'Servo', 'LiquidCrystal_I2C.h': 'LCD', 'Wire.h': '', 'Arduino.h': '', 'math.h': '' };
-const KEYWORDS = new Set(['if', 'else', 'for', 'while', 'do', 'switch', 'case', 'default', 'break', 'continue', 'return', 'const', 'static', 'unsigned', 'signed', 'volatile', 'enum', 'true', 'false', 'struct', 'class']);
+const KEYWORDS = new Set(['if', 'else', 'for', 'while', 'do', 'switch', 'case', 'default', 'break', 'continue', 'return', 'const', 'static', 'unsigned', 'signed', 'volatile', 'enum', 'true', 'false', 'struct', 'class', 'constexpr', 'auto']);
 
 const CONSTS = {
   HIGH: ['1', 'i16'], LOW: ['0', 'i16'], INPUT: ['0', 'i16'], OUTPUT: ['1', 'i16'], INPUT_PULLUP: ['2', 'i16'],
@@ -31,6 +31,7 @@ const FUNCS = {
   map: ['i32', [5]], pow: ['f', [2]], sqrt: ['f', [1]], sin: ['f', [1]], cos: ['f', [1]], tan: ['f', [1]],
   exp: ['f', [1]], log: ['f', [1]], log10: ['f', [1]], floor: ['f', [1]], ceil: ['f', [1]], fabs: ['f', [1]],
   round: ['i32', [1]], isDigit: ['bool', [1]], isAlpha: ['bool', [1]], bitRead: ['i16', [2]], bit: ['i32', [1]],
+  lround: ['i32', [1]], isnan: ['bool', [1]], lowByte: ['u8', [1]], highByte: ['u8', [1]],
 };
 const METHODS = {
   Serial: {
@@ -38,9 +39,12 @@ const METHODS = {
     parseInt: ['i32', [0], 1], readString: ['str', [0], 1], readStringUntil: ['str', [1], 1], write: ['void', [1], 1], flush: ['void', [0]], setTimeout: ['void', [1]],
   },
   Servo: { attach: ['void', [1, 3], 1], write: ['void', [1], 1], writeMicroseconds: ['void', [1], 1], read: ['i16', [0]], detach: ['void', [0], 1], attached: ['bool', [0]] },
-  LCD: { init: ['void', [0], 1], begin: ['void', [0, 2], 1], backlight: ['void', [0], 1], noBacklight: ['void', [0], 1], clear: ['void', [0], 1], setCursor: ['void', [2], 1], print: ['void', [1, 2], 1] },
-  str: { length: ['u16', [0]], toInt: ['i32', [0]], toFloat: ['f', [0]], charAt: ['char', [1]], indexOf: ['i16', [1]], substring: ['str', [1, 2]], equals: ['bool', [1]] },
+  LCD: { init: ['void', [0], 1], home: ['void', [0], 1], display: ['void', [0], 1], noDisplay: ['void', [0], 1], setBacklight: ['void', [1], 1], noCursor: ['void', [0], 1], noBlink: ['void', [0], 1], backlight: ['void', [0], 1], noBacklight: ['void', [0], 1], clear: ['void', [0], 1], setCursor: ['void', [2], 1], print: ['void', [1, 2], 1] },
+  str: { length: ['u16', [0]], toInt: ['i32', [0]], toFloat: ['f', [0]], charAt: ['char', [1]], indexOf: ['i16', [1]], substring: ['str', [1, 2]], equals: ['bool', [1]], equalsIgnoreCase: ['bool', [1]], startsWith: ['bool', [1]], endsWith: ['bool', [1]], lastIndexOf: ['i16', [1]], c_str: ['cstr', [0]],
+    trim: ['void', [0]], toUpperCase: ['void', [0]], toLowerCase: ['void', [0]], replace: ['void', [2]], concat: ['void', [1]] },
 };
+const AENDERN = new Set(['trim', 'toUpperCase', 'toLowerCase', 'replace', 'concat']); // verändern den Text selbst
+const TEXTFUNKTIONEN = ['snprintf', 'sprintf', 'strcmp', 'strlen', 'dtostrf'];
 
 function tokenize(src) {
   const toks = [], defines = new Map(), libs = new Set();
@@ -143,14 +147,14 @@ function common(a, b) {
   return a === 'u16' || b === 'u16' ? 'u16' : 'i16';
 }
 
-export const BEFEHLE = { funktionen: Object.keys(FUNCS), klassen: Object.fromEntries(Object.entries(METHODS).map(([k, v]) => [k === 'str' ? 'String' : k === 'LCD' ? 'LiquidCrystal_I2C' : k, Object.keys(v)])) };
+export const BEFEHLE = { funktionen: [...Object.keys(FUNCS), 'bitSet', 'bitClear', 'bitWrite', ...TEXTFUNKTIONEN], klassen: Object.fromEntries(Object.entries(METHODS).map(([k, v]) => [k === 'str' ? 'String' : k === 'LCD' ? 'LiquidCrystal_I2C' : k, Object.keys(v)])) };
 
 export function compileSketch(src) {
   const { toks, libs } = tokenize(src);
   let p = 0, tmpN = 0, temps = [], statics = [], curRet = null, loopDepth = 0, switchDepth = 0;
   const scopes = [new Map()];
   const funcs = new Map();
-  const enums = new Set();
+  const enums = new Set(toks.filter((t, i) => t.t === 'id' && toks[i - 1]?.t === 'id' && toks[i - 1].v === 'enum').map((t) => t.v));
   const usedPins = new Set();
   const peek = (k = 0) => toks[Math.min(p + k, toks.length - 1)];
   const err = (m, l) => { throw new SketchError(m, l ?? peek().line); };
@@ -179,7 +183,7 @@ export function compileSketch(src) {
 
   function typeAhead(k = 0) {
     const t = peek(k);
-    return t.t === 'id' && (t.v in TYPES || ['const', 'static', 'unsigned', 'signed', 'volatile'].includes(t.v) || enums.has(t.v));
+    return t.t === 'id' && (t.v in TYPES || ['const', 'constexpr', 'static', 'unsigned', 'signed', 'volatile'].includes(t.v) || enums.has(t.v));
   }
   function parseType() {
     let cst = false, stat = false, uns = null, base = null;
@@ -187,7 +191,7 @@ export function compileSketch(src) {
     for (;;) {
       const t = peek();
       if (t.t !== 'id') break;
-      if (t.v === 'const') { cst = true; p++; } else if (t.v === 'static') { stat = true; p++; } else if (t.v === 'volatile') p++;
+      if (t.v === 'const' || t.v === 'constexpr') { cst = true; p++; } else if (t.v === 'static') { stat = true; p++; } else if (t.v === 'volatile') p++;
       else if (t.v === 'unsigned') { uns = true; p++; } else if (t.v === 'signed') { uns = false; p++; }
       else if (base === null && enums.has(t.v)) { base = 'i16'; p++; }
       else if (t.v in TYPES && (base === null || (['i32', 'i16'].includes(base) && ['long', 'int'].includes(t.v)))) { base = base === 'i32' ? 'i32' : TYPES[t.v]; p++; }
@@ -197,13 +201,21 @@ export function compileSketch(src) {
     if (uns) base = { i16: 'u16', i32: 'u32', char: 'u8', u8: 'u8' }[base] || err('unsigned passt nicht zu diesem Datentyp.', line);
     if (base === 'Servo' && !libs.has('Servo')) err('Für Servo fehlt ganz oben die Zeile #include <Servo.h>', line);
     if (base === 'LCD' && !libs.has('LCD')) err('Für das Display fehlt ganz oben die Zeile #include <LiquidCrystal_I2C.h>', line);
+    if (base === 'char' && is('*')) { p++; base = 'cstr'; cst = false; if (isId('const')) { cst = true; p++; } } // const char* ist fester Text
     if (is('*')) err('Zeiger ( * ) unterstützt Voltagee nicht.');
     if (is('&')) err('Referenzen ( & ) unterstützt Voltagee nicht.');
     return { ty: base, cst, stat };
   }
 
+  // Ein char-Feld wird überall, wo Text gebraucht wird, wie am Arduino bis zur ersten 0 gelesen
+  const text = (e) => (e.ty === 'arr' && e.el === 'char' && e.dims === 1 ? { js: `rt.cs(${e.js})`, ty: 'cstr' } : e);
+  const istText = (e) => e.ty === 'str' || e.ty === 'cstr';
   const conv = (e, ty, line) => {
     if (e.ty === ty) return e.js;
+    if (ty === 'str' || ty === 'cstr') e = text(e);
+    if (e.ty === 'arr') err('Ein ganzes Feld passt hier nicht. Nimm einen Platz daraus, zum Beispiel mit [0].', line);
+    if (ty === 'cstr') { if (e.ty === 'cstr') return e.js; err(e.ty === 'str' ? 'Hier braucht der Arduino festen Text. Häng .c_str() an den String.' : `Ein Wert vom Typ ${nameOf(e.ty)} passt hier nicht, erwartet wird Text.`, line); }
+    if (ty === 'str' && e.ty === 'cstr') return e.js;
     if (ty === 'str') return `rt.str(${e.js},'${e.ty}')`;
     if (!isNum(ty) || !isNum(e.ty)) {
       if (e.ty === 'void') err('Diese Funktion liefert keinen Wert zurück.', line);
@@ -220,6 +232,12 @@ export function compileSketch(src) {
   // Ausdrücke
   const PREC = { '||': 1, '&&': 2, '|': 3, '^': 4, '&': 5, '==': 6, '!=': 6, '<': 7, '>': 7, '<=': 7, '>=': 7, '<<': 8, '>>': 8, '+': 9, '-': 9, '*': 10, '/': 10, '%': 10 };
   function binary(op, a, b, line) {
+    a = text(a); b = text(b);
+    if ((a.ty === 'cstr' || b.ty === 'cstr') && a.ty !== 'str' && b.ty !== 'str') { // Der Arduino rechnet hier mit Adressen statt mit Text
+      if (op === '+') err(a.ty === b.ty ? 'Zwei Texte in Anführungszeichen kann der Arduino nicht mit + verbinden. Schreib sie zusammen in ein Paar Anführungszeichen.' : 'Text in Anführungszeichen und eine Zahl kann der Arduino nicht mit + verbinden. Pack die Zahl in String(…) oder gib beides nacheinander mit print aus.', line);
+      if (op === '==' || op === '!=') err('So vergleicht der Arduino nicht den Text. Nimm strcmp(a, b) == 0 oder eine Variable vom Typ String.', line);
+      err(`Mit Text kann man nicht ${op} rechnen.`, line);
+    }
     if (a.ty === 'str' || b.ty === 'str') {
       if (op === '+') return { js: `(${conv(a, 'str', line)}+${conv(b, 'str', line)})`, ty: 'str' };
       if (op === '==' || op === '!=') return { js: `(${conv(a, 'str', line)}${op}=${conv(b, 'str', line)}?1:0)`, ty: 'bool' };
@@ -269,8 +287,9 @@ export function compileSketch(src) {
     const c = bin(0);
     if (!is('?')) return c;
     const line = peek().line; p++;
-    const a = assign(); need(':'); const b = assign();
-    const t = a.ty === b.ty ? a.ty : a.ty === 'str' || b.ty === 'str' ? 'str' : common(a.ty, b.ty);
+    const a = text(assign()); need(':'); const b = text(assign());
+    if (istText(a) !== istText(b)) err('Vor und nach dem Doppelpunkt muss dieselbe Art von Wert stehen. Hier ist eines Text und das andere nicht.', line);
+    const t = a.ty === b.ty ? a.ty : istText(a) ? 'str' : common(a.ty, b.ty);
     return { js: `((${cond(c)})?${conv(a, t, line)}:${conv(b, t, line)})`, ty: t };
   }
   function bin(min) {
@@ -332,7 +351,7 @@ export function compileSketch(src) {
         p++;
         const i = expr(); need(']');
         if (!isInt(i.ty)) err('Der Platz in einem Feld muss eine ganze Zahl sein.', t.line);
-        if (e.ty === 'str') { e = { js: `rt.charAt(${e.js},${i.js})`, ty: 'char' }; continue; }
+        if (istText(e)) { e = { js: `rt.charAt(${e.js},${i.js})`, ty: 'char' }; continue; }
         if (!e.dims) err('Eckige Klammern gehen nur bei Feldern (Arrays).', t.line);
         const lv = `${e.js}[rt.ix(${e.js},${i.js})]`;
         e = { js: lv, ty: e.dims > 1 ? 'arr' : e.el, el: e.el, dims: e.dims - 1, lv: e.dims > 1 ? null : lv, arr: e.js, idx: i.js, cst: e.cst };
@@ -346,10 +365,17 @@ export function compileSketch(src) {
         const m = peek(); p++;
         const kind = e.ty;
         const sig = METHODS[kind]?.[m.v];
+        if (kind === 'LCD' && m.v === 'begin') err('Dieses Display startest du mit init(). begin() kennt die Bibliothek am echten Arduino nicht in dieser Form.', m.line);
+        if (kind === 'LCD' && m.v === 'println') err('Das Display kennt keine neue Zeile. Nimm setCursor(0, 1) und danach print.', m.line);
+        if (kind === 'cstr' || kind === 'arr') err(`${m.v} geht nur bei einer Variable vom Typ String.`, m.line);
         if (!sig) err(`${nameOf(kind)} kennt den Befehl ${m.v} nicht.`, m.line);
         const a = args(); checkArgs(m.v, sig, a, m.line);
-        if (kind === 'str') { e = { js: `rt.S.${m.v}(${[e.js, ...a.map((x) => x.js)].join(',')})`, ty: sig[0] }; continue; }
-        const list = a.map((x, i) => (['print', 'println'].includes(m.v) && i === 0 ? `${x.js},'${x.ty === 'void' ? err('Diese Funktion liefert keinen Wert zum Ausgeben.', m.line) : x.ty}'` : x.js));
+        if (kind === 'str' && AENDERN.has(m.v)) {
+          if (!e.lv || e.cst) err(`${m.v} verändert den Text. Dafür brauchst du eine Variable vom Typ String.`, m.line);
+          const [pre, lv] = stable(e); e = { js: `(${pre}${lv}=rt.S.${m.v}(${[lv, ...a.map((x) => conv(x, 'str', m.line))].join(',')}))`, ty: 'void' }; continue;
+        }
+        if (kind === 'str') { for (const [i, x] of a.entries()) if (istText(text(x))) a[i] = { js: conv(x, 'str', m.line), ty: 'str' }; e = { js: `rt.S.${m.v}(${[e.js, ...a.map((x) => x.js)].join(',')})`, ty: sig[0] }; continue; }
+        const list = a.map(text).map((x, i) => { if (x.ty === 'arr') err('Ein ganzes Feld lässt sich nicht ausgeben. Nimm eine Schleife.', m.line); return ['print', 'println'].includes(m.v) && i === 0 ? `${x.js},'${x.ty === 'void' ? err('Diese Funktion liefert keinen Wert zum Ausgeben.', m.line) : x.ty}'` : x.js; });
         const call = `${kind === 'Serial' ? 'rt.Serial' : e.js}.${m.v}(${list.join(',')})`;
         e = { js: sig[2] ? `(yield* ${call})` : call, ty: sig[0] };
       } else return e;
@@ -358,7 +384,7 @@ export function compileSketch(src) {
   function primary() {
     const t = peek(); p++;
     if (t.t === 'num') return { js: String(t.v), ty: t.ty, lit: t.v };
-    if (t.t === 'str') { let s = t.v; while (peek().t === 'str') s += toks[p++].v; return { js: JSON.stringify(s), ty: 'str' }; }
+    if (t.t === 'str') { let s = t.v; while (peek().t === 'str') s += toks[p++].v; return { js: JSON.stringify(s), ty: 'cstr' }; }
     if (t.t === 'op' && t.v === '(') { const e = expr(); need(')'); return { ...e, js: `(${e.js})` }; }
     if (t.t === 'id') {
       const v = t.v;
@@ -366,10 +392,12 @@ export function compileSketch(src) {
       const info = look(v);
       if (info) {
         if (info.ty === 'arr') return { js: info.js, ty: 'arr', el: info.el, dims: info.dims, cst: info.cst };
-        return { js: info.js, ty: info.ty, lv: isNum(info.ty) || info.ty === 'str' ? info.js : null, cst: info.cst };
+        return { js: info.js, ty: info.ty, lv: isNum(info.ty) || istText(info) ? info.js : null, cst: info.cst };
       }
       if (v in CONSTS) return { js: CONSTS[v][0], ty: CONSTS[v][1] };
-      if (v === 'Serial') return { js: 'Serial', ty: 'Serial' };
+      if (v === 'Serial') return is('.') ? { js: 'Serial', ty: 'Serial' } : { js: '1', ty: 'bool' }; // while (!Serial)
+      if (/^B[01]{1,8}$/.test(v)) return { js: String(parseInt(v.slice(1), 2)), ty: 'i16' };
+      if (v === 'static_cast' && eat('<')) { const { ty } = parseType(); need('>'); const a = args(); if (a.length !== 1) err('In der Klammer fehlt ein Wert.', t.line); return { js: conv(a[0], ty, t.line), ty }; }
       if (v === 'F' && is('(')) { const a = args(); return a[0]; }
       if (v === 'sizeof') {
         need('(');
@@ -382,6 +410,7 @@ export function compileSketch(src) {
       if (['long', 'int', 'float', 'char', 'byte', 'String', 'double', 'bool', 'word'].includes(v) && is('(')) {
         const a = args(); const ty = TYPES[v];
         if (a.length < 1) err('In der Klammer fehlt ein Wert.', t.line);
+        a[0] = text(a[0]);
         if (ty === 'str' && a.length === 2) return { js: `rt.fmt(${a[0].js},'${a[0].ty}',${a[1].js})`, ty };
         return { js: conv(a[0], ty, t.line), ty };
       }
@@ -403,6 +432,24 @@ export function compileSketch(src) {
           if (v === 'abs') return { js: wrap(`Math.abs(${a[0].js})`, ty), ty };
           return { js: wrap(ty.endsWith('32') ? `rt.sqi(${a[0].js})` : `rt.sq(${a[0].js})`, ty), ty };
         }
+        if (['bitSet', 'bitClear', 'bitWrite'].includes(v)) {
+          if (a.length !== (v === 'bitWrite' ? 3 : 2)) err(`${v} braucht ${v === 'bitWrite' ? 3 : 2} Werte.`, t.line);
+          if (!a[0].lv || a[0].cst || !isInt(a[0].ty)) err(`${v} braucht zuerst eine veränderbare Variable mit einer ganzen Zahl.`, t.line);
+          const [pre, lv] = stable(a[0]), an = v === 'bitSet' ? '1' : v === 'bitClear' ? '0' : a[2].js;
+          return { js: `(${pre}${lv}=${wrap(`((${an})?${lv}|(1<<(${a[1].js})):${lv}&~(1<<(${a[1].js})))`, a[0].ty)})`, ty: a[0].ty };
+        }
+        if (v === 'strcmp' || v === 'strlen') {
+          if (a.length !== (v === 'strcmp' ? 2 : 1)) err(`${v} braucht ${v === 'strcmp' ? '2 Texte' : '1 Text'}.`, t.line);
+          return { js: `rt.${v}(${a.map((x) => conv(x, 'cstr', t.line)).join(',')})`, ty: v === 'strcmp' ? 'i16' : 'u16' };
+        }
+        if (v === 'snprintf' || v === 'sprintf' || v === 'dtostrf') {
+          const k = v === 'dtostrf' ? 3 : 0, z = a[k], ab = v === 'snprintf' ? 2 : 1;
+          if (a.length < (v === 'dtostrf' ? 4 : ab + 1)) err(`${v} braucht mehr Werte in der Klammer.`, t.line);
+          if (z.ty !== 'arr' || z.el !== 'char' || z.dims !== 1 || z.cst) err(`${v} schreibt in ein char-Feld, zum Beispiel char text[17];`, t.line);
+          if (v === 'dtostrf') return { js: `rt.dtostrf(${conv(a[0], 'f', t.line)},${a[1].js},${a[2].js},${z.js})`, ty: 'cstr' };
+          const w = a.slice(ab + 1).map((x) => { x = text(x); if (x.ty === 'str') err('Hier braucht der Arduino festen Text. Häng .c_str() an den String.', t.line); return `[${x.js},'${x.ty}']`; });
+          return { js: `rt.sprintf(${z.js},${ab === 2 ? a[1].js : 0},${conv(a[ab], 'cstr', t.line)},[${w.join(',')}])`, ty: 'i16' };
+        }
         if (v in FUNCS) {
           const sig = FUNCS[v]; checkArgs(v, sig, a, t.line);
           for (const x of a) if (!isNum(x.ty)) err(`${v} braucht Zahlen.`, t.line);
@@ -412,12 +459,14 @@ export function compileSketch(src) {
           return { js: sig[2] ? `(yield* ${call})` : sig[0] === 'f' ? `Math.fround(${call})` : call, ty: sig[0] };
         }
         const f = funcs.get(v);
+        if (!f && v === 'yield' && !a.length) return { js: '0', ty: 'void' };
         if (!f) {
           const near = nearest(v, [...funcs.keys(), ...Object.keys(FUNCS)]);
           err(`Die Funktion ${v} gibt es nicht.${near ? ` Meinst du ${near}?` : ''}`, t.line);
         }
+        for (let i = a.length; i < f.params.length && f.params[i].vorgabe; i++) { const merk = p; p = f.params[i].vorgabe; a.push(ternary()); p = merk; }
         if (f.params.length !== a.length) err(`${v} braucht ${f.params.length} Werte, hier sind es ${a.length}.`, t.line);
-        const list = a.map((x, i) => (f.params[i].dims ? x.js : conv(x, f.params[i].ty, t.line)));
+        const list = a.map((x, i) => { const q = f.params[i]; if (q.dims && (x.ty !== 'arr' || x.el !== q.ty || x.dims !== q.dims)) err(`${v} erwartet hier ein Feld vom Typ ${nameOf(q.ty)}.`, t.line); return q.dims ? x.js : conv(x, q.ty, t.line); });
         return { js: `(yield* f_${v}(${list.join(',')}))`, ty: f.ty };
       }
       if (['attachInterrupt', 'struct', 'class'].includes(v)) err(`${v} unterstützt Voltagee noch nicht.`, t.line);
@@ -433,12 +482,14 @@ export function compileSketch(src) {
     need('{');
     const items = [];
     while (!is('}')) {
-      items.push(dims > 1 ? initList(el, dims - 1, line) : { js: conv(assign(), el, line) });
+      items.push(dims > 1 && !(el === 'char' && peek().t === 'str') ? initList(el, dims - 1, line) : dims > 1 ? { js: zeichen() } : { js: conv(assign(), el, line) });
       if (!eat(',')) break;
     }
     need('}');
     return { js: `[${items.map((x) => x.js).join(',')}]`, n: items.length };
   }
+  const zeichen = () => { const q = JSON.parse(primary().js); return JSON.stringify([...Array.from(q, (c) => c.charCodeAt(0)), 0]); };
+  const zuViel = (size, n, line) => { if (size && /^\d+$/.test(size.js) && n > +size.js) err(`Das Feld hat ${size.js} Plätze, hier stehen aber ${n} Werte.`, line); };
   function declVars(global) {
     const line = peek().line;
     const { ty, cst, stat } = parseType();
@@ -449,6 +500,7 @@ export function compileSketch(src) {
       if (ty === 'void' && is('(')) err(`Vor ${nm.v}() fehlt eine schließende geschweifte Klammer }.`, nm.line);
       if (ty === 'void') err('Eine Variable kann nicht den Typ void haben.', nm.line);
       const js = `v_${nm.v}${global ? '' : `_${tmpN++}`}`;
+      if (ty === 'Servo' && eat('[')) { const n = expr(); need(']'); declare(nm.v, { js, ty: 'arr', el: ty, dims: 1, cst: true }, nm.line); (global || stat ? statics : out).push(`let ${js}=Array.from({length:${n.js}},()=>rt.newServo());`); continue; }
       if (ty === 'Servo') { declare(nm.v, { js, ty }, nm.line); (global || stat ? statics : out).push(`let ${js}=rt.newServo();`); continue; }
       if (ty === 'LCD') {
         const a = is('(') ? args() : [];
@@ -460,21 +512,21 @@ export function compileSketch(src) {
         while (eat('[')) { dims.push(is(']') ? null : expr()); need(']'); }
         let init;
         if (eat('=')) {
-          if (ty === 'char' && peek().t === 'str') { const s = primary(); declare(nm.v, { js, ty: 'str', cst }, nm.line); (global || stat ? statics : out).push(`let ${js}=${s.js};`); continue; }
-          init = initList(ty, dims.length, line).js;
+          if (ty === 'char' && dims.length === 1 && peek().t === 'str') { init = zeichen(); zuViel(dims[0], JSON.parse(init).length, nm.line); } else { const l = initList(ty, dims.length, line); init = l.js; zuViel(dims[0], l.n, nm.line); }
         } else if (dims[0] === null) err('Das Feld braucht eine Größe in den eckigen Klammern.', nm.line);
         declare(nm.v, { js, ty: 'arr', el: ty, dims: dims.length, cst }, nm.line);
         const size = dims.map((d) => (d ? d.js : 'null')).join(',');
-        (global || stat ? statics : out).push(`let ${js}=rt.arr([${size}],${init || 'null'},${ty === 'str' ? "''" : 0});`);
+        (global || stat ? statics : out).push(`let ${js}=rt.arr([${size}],${init || 'null'},${ty === 'str' || ty === 'cstr' ? "''" : 0});`);
         continue;
       }
-      let init = ty === 'str' ? "''" : '0';
+      let init = ty === 'str' || ty === 'cstr' ? "''" : '0', vt = ty;
       if (eat('=')) {
         const e = assign();
-        init = conv(e, ty, nm.line);
-        if (e.ty === 'arr') err('Ein Feld kann man nicht in eine einzelne Variable schreiben.', nm.line);
-      }
-      declare(nm.v, { js, ty, cst }, nm.line);
+        if (e.ty === 'arr' && !(istText({ ty }) && text(e) !== e)) err('Ein Feld kann man nicht in eine einzelne Variable schreiben.', nm.line);
+        if (ty === 'auto') { if (!isNum(e.ty) && !istText(e)) err('Mit auto geht das hier nicht. Schreib den Datentyp hin.', nm.line); vt = e.ty; }
+        init = conv(e, vt, nm.line);
+      } else if (ty === 'auto') err('auto braucht gleich einen Wert, zum Beispiel auto x = 5;', nm.line);
+      declare(nm.v, { js, ty: vt, cst }, nm.line);
       if (stat && !global) statics.push(`let ${js}=${init};`);
       else out.push(`let ${js}=${init};`);
     } while (eat(','));
@@ -526,6 +578,15 @@ export function compileSketch(src) {
         case 'for': {
           p++; need('('); scopes.push(new Map());
           let init = '';
+          if (typeAhead()) { // for (int x : feld)
+            const merk = p, { ty, cst } = parseType(), n = peek();
+            if (n.t === 'id' && peek(1).t === 'op' && peek(1).v === ':') {
+              p += 2; const f = expr(); need(')'); if (f.ty !== 'arr' || f.dims !== 1) err('Nach dem Doppelpunkt muss ein Feld stehen.', t.line);
+              const js = `v_${n.v}_${tmpN++}`, vt = ty === 'auto' ? f.el : ty; declare(n.v, { js, ty: vt, cst }, n.line); const e = tmp(); loopDepth++; const b = body(); loopDepth--; scopes.pop();
+              return `{${mark(t.line)}for(${e} of ${f.js}){${edge}${mark(t.line)}let ${js}=${conv({ js: e, ty: f.el }, vt, n.line)};${b}}}`;
+            }
+            p = merk;
+          }
           if (!eat(';')) init = typeAhead() ? declVars(false) : (() => { let s = expr().js; while (eat(',')) s += ',' + expr().js; need(';'); return s + ';'; })();
           const c = is(';') ? '1' : cond(expr()); need(';');
           let step = '';
@@ -568,23 +629,29 @@ export function compileSketch(src) {
     const t = toks[i];
     if (t.t === 'op' && (t.v === '{' || t.v === '(' || t.v === '[')) d++;
     else if (t.t === 'op' && (t.v === '}' || t.v === ')' || t.v === ']')) d--;
-    else if (d === 0 && t.t === 'id' && toks[i + 1]?.v === '(' && toks[i - 1]?.t === 'id' && !(t.v in TYPES)) {
-      let j = i - 1; while (j > 0 && toks[j - 1].t === 'id' && (toks[j - 1].v in TYPES || ['unsigned', 'const', 'static'].includes(toks[j - 1].v))) j--;
+    else if (d === 0 && t.t === 'id' && toks[i + 1]?.v === '(' && (toks[i - 1]?.t === 'id' || (toks[i - 1]?.v === '*' && toks[i - 2]?.v === 'char')) && !(t.v in TYPES)) {
+      let j = i - (toks[i - 1].v === '*' ? 2 : 1); while (j > 0 && toks[j - 1].t === 'id' && (toks[j - 1].v in TYPES || ['unsigned', 'const', 'static'].includes(toks[j - 1].v))) j--;
       let e = i + 1, dd = 0;
       do { if (toks[e].v === '(' && toks[e].t === 'op') dd++; if (toks[e].v === ')' && toks[e].t === 'op') dd--; e++; } while (dd && e < toks.length);
       if (toks[e]?.v !== '{' && toks[e]?.v !== ';') continue;
-      if (!(toks[j].v in TYPES) && toks[j].v !== 'unsigned' && toks[j].v !== 'const' && toks[j].v !== 'static') continue;
+      if (!(toks[j].v in TYPES) && !enums.has(toks[j].v) && toks[j].v !== 'unsigned' && toks[j].v !== 'const' && toks[j].v !== 'static') continue;
       if (toks[j].v === 'LiquidCrystal_I2C') continue;
       const save = p; p = j; const { ty } = parseType(); p = i + 2;
       const params = [];
       if (isId('void') && peek(1).v === ')') p++;
       while (!is(')')) {
-        const { ty: pt } = parseType(); const n = peek(); p++;
-        if (n.t !== 'id') err('Hier fehlt der Name des Parameters.', n.line);
+        let { ty: pt, cst } = parseType(); const n = peek();
+        if (n.t === 'id') p++; else if (toks[e].v === '{') err('Hier fehlt der Name des Parameters.', n.line);
         let dims = 0; while (eat('[')) { if (!is(']')) p++; need(']'); dims++; }
-        params.push({ ty: pt, name: n.v, dims });
+        if (pt === 'char' && dims === 1 && cst) { pt = 'cstr'; dims = 0; } // const char text[]
+        let vorgabe = 0; if (eat('=')) { vorgabe = p; for (let dd = 0; dd || !(is(',') || is(')')); p++) { if (is('(')) dd++; if (is(')')) dd--; } }
+        params.push({ ty: pt, name: n.v, dims, vorgabe });
         if (!eat(',')) break;
       }
+      const vor = funcs.get(t.v);
+      if (vor?.defined && toks[e].v === '{') err(`Die Funktion ${t.v} gibt es zweimal. Gib einer davon einen anderen Namen.`, t.line);
+      if (vor && !vor.defined) params.forEach((q, k) => { q.vorgabe ||= vor.params[k]?.vorgabe || 0; }); // Vorgaben stehen oft nur im Kopf weiter oben
+      if (vor?.defined) { p = save; continue; }
       funcs.set(t.v, { ty, params, bodyAt: e, line: t.line, start: j, defined: toks[e].v === '{' || funcs.get(t.v)?.defined });
       p = save;
     }
@@ -597,7 +664,7 @@ export function compileSketch(src) {
   while (peek().t !== 'eof') {
     if (eat(';')) continue;
     if (isId('enum')) {
-      p++; if (peek().t === 'id') { enums.add(peek().v); p++; } need('{');
+      p++; if (isId('class') || isId('struct')) err('enum class unterstützt Voltagee nicht. Nimm einfach enum.'); if (peek().t === 'id') p++; if (eat(':')) parseType(); need('{');
       let n = 0;
       while (!is('}')) { const id = peek(); p++; if (eat('=')) n = Number(new Function(`return ${ternary().js}`)()); declare(id.v, { js: String(n++), ty: 'i16', cst: true }, id.line); if (!eat(',')) break; }
       need('}'); need(';'); continue;
@@ -613,7 +680,7 @@ export function compileSketch(src) {
       scopes.push(new Map()); temps = []; curRet = fn.ty;
       const ps = fn.params.map((q) => { const js = `p_${q.name}`; declare(q.name, q.dims ? { js, ty: 'arr', el: q.ty, dims: q.dims } : { js, ty: q.ty }, fn.line); return js; });
       const b = block(); scopes.pop();
-      const dflt = fn.ty === 'void' ? '' : `return ${fn.ty === 'str' ? "''" : 0};`;
+      const dflt = fn.ty === 'void' ? '' : `return ${fn.ty === 'str' || fn.ty === 'cstr' ? "''" : 0};`;
       bodies.push(`function* f_${name}(${ps.join(',')}){${temps.length ? `let ${temps.join(',')};` : ''}${edge}if(++rt.depth>200)rt.tooDeep();try${b}finally{rt.depth--;}${dflt}}`);
       temps = []; continue;
     }
@@ -644,7 +711,7 @@ return (function*(){yield* f_setup();for(;;){yield* f_loop();rt.us+=2;if(rt.us>r
   return { make, js: out, libs };
 }
 
-const NAMES = { i16: 'int', u16: 'unsigned int', i32: 'long', u32: 'unsigned long', u8: 'byte', i8: 'int8_t', char: 'char', bool: 'bool', f: 'float', str: 'String', void: 'void', arr: 'Feld (Array)', Servo: 'Servo', LCD: 'Display', Serial: 'Serial' };
+const NAMES = { i16: 'int', u16: 'unsigned int', i32: 'long', u32: 'unsigned long', u8: 'byte', i8: 'int8_t', char: 'char', bool: 'bool', f: 'float', str: 'String', cstr: 'Text', auto: 'auto', void: 'void', arr: 'Feld (Array)', Servo: 'Servo', LCD: 'Display', Serial: 'Serial' };
 const nameOf = (t) => NAMES[t] || t;
 
 function nearest(v, list) {

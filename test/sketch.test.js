@@ -68,3 +68,39 @@ test('Endlosschleife ohne Pause blockiert nicht', () => {
   const { u } = run('void setup(){ while(1){} }\nvoid loop(){}', 20);
   assert.ok(u.us >= 19000);
 });
+// Verglichen mit dem echten Übersetzer avr-gcc 7.3 für den Uno
+const meldet = (body, muster, pre = '') => { const r = run(`${pre}\nvoid setup(){Serial.begin(115200);${body}}\nvoid loop(){}`); assert.ok(r.e, `wird fälschlich angenommen: ${body}`); assert.match(r.e.msg, muster); };
+test('Was der echte Übersetzer ablehnt oder falsch rechnet, lehnt auch Voltagee ab', () => {
+  meldet('String s = "a" + "b";', /zusammen in ein Paar/);
+  meldet('int w=5; Serial.println("Wert: " + w);', /String\(/);
+  meldet('int n = "abc".length();', /String/);
+  meldet('int i=1; Serial.print(i ? "a" : 5);', /Doppelpunkt/);
+  meldet('int a[2]={1,2,3};', /2 Plätze/);
+  meldet('char t[3]="abc";', /3 Plätze/);
+  meldet('const char* a="x"; if(a=="x") Serial.print(1);', /strcmp/);
+  const lcd = '#include <LiquidCrystal_I2C.h>\nLiquidCrystal_I2C lcd(0x27,16,2);';
+  meldet('lcd.begin();', /init/, lcd); meldet('lcd.println("a");', /setCursor/, lcd);
+  meldet('f(1);', /2 Werte/, 'void f(int a,int b){}');
+  meldet('', /zweimal/, 'int f(int a){return a;}\nint f(int b){return b;}');
+});
+test('Übliche Schreibweisen aus Arduino-Beispielen', () => {
+  assert.equal(calc('Serial.print(P+B1010+static_cast<int>(2.9));', 'constexpr int P=5;'), '17');
+  assert.equal(calc('for(int i=0;i<2;i++) Serial.print(T[i]);', 'const char* T[]={"rot","blau"};'), 'rotblau');
+  assert.equal(calc('int s=0; for(int x : F) s+=x; auto y=s*2; Serial.print(y);', 'int F[]={1,2,3};'), '12');
+  assert.equal(calc('Serial.print(f(1)); Serial.print(f(1,5));', 'int f(int, int b=10);\nint f(int a,int b){return a+b;}'), '116');
+  assert.equal(calc('Serial.print(g(AN));', 'enum Z{AUS,AN};\nint g(Z z){return z==AN?7:3;}'), '7');
+  assert.equal(calc('byte b=0; bitSet(b,3); bitWrite(b,0,1); bitClear(b,3); Serial.print(b); Serial.print(lowByte(0x1234)); Serial.print(highByte(0x1234));'), '15218');
+  assert.equal(calc('String s="  Hallo "; s.trim(); s.toUpperCase(); s.replace("L","-"); Serial.print(s); Serial.print(s.startsWith("HA"));'), 'HA--O1');
+  assert.equal(calc('int w=42; Serial.print(String("Wert: ")+w); Serial.print("x"+String(w));'), 'Wert: 42x42');
+});
+test('char-Felder und snprintf wie am Uno', () => {
+  assert.equal(calc('char t[17]; snprintf(t,sizeof(t),"%02d:%3d|%-4s|%c",7,42,"ab",65); Serial.print(t); Serial.print(strlen(t));'), '07: 42|ab  |A13');
+  assert.equal(calc('char t[5]; snprintf(t,sizeof(t),"%d",123456L > 0 ? 12345 : 0); Serial.print(t);'), '1234');
+  assert.equal(calc('char z[8]; dtostrf(3.14159,6,2,z); Serial.print(z); Serial.print(strcmp("a","a"));'), '  3.140');
+  assert.match(run('void setup(){char t[9]; sprintf(t,"%f",1.5);}void loop(){}').u.halted?.msg || '', /Fragezeichen/);
+  assert.match(run('void setup(){char t[4]; sprintf(t,"%d",12345);}void loop(){}').u.halted?.msg || '', /größer/);
+});
+test('Das Display braucht so lang wie mit der echten Bibliothek', () => {
+  const r = run('#include <LiquidCrystal_I2C.h>\nLiquidCrystal_I2C lcd(0x27,16,2);\nvoid setup(){Serial.begin(9600);lcd.init();Serial.print(millis());}void loop(){}', 1300);
+  assert.ok(Math.abs(+r.out - 1066) < 5, r.out);
+});

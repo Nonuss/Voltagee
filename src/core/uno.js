@@ -16,7 +16,9 @@ export class Uno {
     this.S = {
       length: (s) => s.length, toInt: (s) => trunc32(parseInt(s, 10) || 0), toFloat: (s) => Math.fround(parseFloat(s) || 0),
       charAt: (s, i) => this.charAt(s, i), indexOf: (s, c) => s.indexOf(typeof c === 'number' ? String.fromCharCode(c) : c),
-      substring: (s, a, b) => s.substring(a, b), equals: (a, b) => (a === b ? 1 : 0),
+      substring: (s, a, b) => s.substring(a, b), equals: (a, b) => (a === b ? 1 : 0), equalsIgnoreCase: (a, b) => (a.toLowerCase() === b.toLowerCase() ? 1 : 0),
+      startsWith: (a, b) => (a.startsWith(b) ? 1 : 0), endsWith: (a, b) => (a.endsWith(b) ? 1 : 0), lastIndexOf: (s, c) => s.lastIndexOf(typeof c === 'number' ? String.fromCharCode(c) : c), c_str: (s) => s,
+      trim: (s) => s.trim(), toUpperCase: (s) => s.toUpperCase(), toLowerCase: (s) => s.toLowerCase(), replace: (s, a, b) => (a ? s.split(a).join(b) : s), concat: (s, a) => s + a,
     };
     this.reset();
   }
@@ -171,11 +173,37 @@ export class Uno {
   floor(x) { return Math.floor(x); } ceil(x) { return Math.ceil(x); } fabs(x) { return Math.abs(x); }
   bitRead(x, n) { return (x >>> n) & 1; } bit(n) { return 1 << n; }
   round(x) { return trunc32(x >= 0 ? x + 0.5 : x - 0.5); }
+  lround(x) { return this.round(x); } isnan(x) { return Number.isNaN(x) ? 1 : 0; } lowByte(x) { return x & 255; } highByte(x) { return (x >> 8) & 255; }
+  // Text in char-Feldern, wie am Uno mit einer 0 am Ende
+  cs(a) { let s = ''; for (const c of a) { if (!c) break; s += String.fromCharCode(c & 255); } return s; }
+  strcmp(a, b) { return a === b ? 0 : a < b ? -1 : 1; } strlen(s) { return s.length; }
+  _hinein(a, s) { if (s.length + 1 > a.length) this.fail(`Der Text braucht mit dem Abschluss ${s.length + 1} Plätze, das Feld hat nur ${a.length}. Mach es größer.`); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); a[s.length] = 0; }
+  dtostrf(x, w, n, a) { const s = x.toFixed(Math.max(0, n)); this._hinein(a, w < 0 ? s.padEnd(-w) : s.padStart(w)); return this.cs(a); }
+  sprintf(a, size, f, L) {
+    let k = 0;
+    const s = f.replace(/%([-0+ ]*)(\d*)(?:\.(\d+))?(l?)([a-zA-Z%])/g, (g, fl, w, pr, l, c) => {
+      if (c === '%') return '%';
+      if (k >= L.length) this.fail(`Für ${g} fehlt ein Wert.`);
+      const [v, ty] = L[k++]; let t;
+      if (c === 's') { if (ty !== 'cstr') this.fail('%s ist für Text, hier steht aber eine Zahl.'); t = pr === undefined ? v : v.slice(0, +pr); }
+      else if ('fFeEgG'.includes(c)) this.fail('Mit %f gibt der Uno nur ein Fragezeichen aus. Nimm dtostrf oder String(wert, 1).');
+      else {
+        if (ty === 'cstr' || ty === 'f') this.fail(`${g} ist für ganze Zahlen.`);
+        if (c === 'c') t = String.fromCharCode(v & 255);
+        else if ('diuxX'.includes(c)) { const lang = ty === 'i32' || ty === 'u32'; if (lang !== !!l) this.fail(lang ? `Diese Zahl ist vom Typ long. Schreib %l${c} statt ${g}.` : `Diese Zahl ist kein long. Schreib ${g.replace('l', '')} statt ${g}.`); const x = 'di'.includes(c) ? (lang ? v | 0 : (v << 16) >> 16) : lang ? v >>> 0 : v & 65535; t = /x/i.test(c) ? x.toString(16) : String(x); if (c === 'X') t = t.toUpperCase(); if (fl.includes('+') && x >= 0 && 'di'.includes(c)) t = `+${t}`; }
+        else this.fail(`${g} kennt der Uno nicht.`);
+      }
+      return fl.includes('-') ? t.padEnd(+w) : fl.includes('0') && c !== 's' ? (/^[-+]/.test(t) ? t[0] + t.slice(1).padStart(+w - 1, '0') : t.padStart(+w, '0')) : t.padStart(+w);
+    });
+    if (size) { const n = Math.min(size, a.length) - 1; this._hinein(a, s.slice(0, Math.max(0, n))); } else this._hinein(a, s);
+    return s.length;
+  }
   isDigit(c) { return c >= 48 && c <= 57 ? 1 : 0; } isAlpha(c) { return (c >= 65 && c <= 90) || (c >= 97 && c <= 122) ? 1 : 0; }
 
   arr(dims, init, zero) {
     const make = (d, src) => {
       const n = dims[d] ?? (src ? src.length : 0);
+      if (src && src.length > n) this.fail(`Das Feld hat ${n} Plätze, es stehen aber ${src.length} Werte darin.`);
       if (n > 2048) this.fail('Das Feld ist zu groß. Der Uno hat nur 2 Kilobyte Arbeitsspeicher.');
       return Array.from({ length: n }, (_, i) => (d + 1 < dims.length ? make(d + 1, src?.[i]) : src?.[i] ?? zero));
     };
@@ -186,7 +214,7 @@ export class Uno {
   charAt(s, i) { return i < s.length ? s.charCodeAt(i) : 0; }
   str(v, ty) { return this.fmt(v, ty); }
   fmt(v, ty, arg) {
-    if (ty === 'str') return v;
+    if (ty === 'str' || ty === 'cstr') return v;
     if (ty === 'char') return String.fromCharCode(v & 255);
     if (ty === 'f') { if (Number.isNaN(v)) return 'nan'; if (!Number.isFinite(v)) return 'inf'; if (Math.abs(v) > 4294967040) return 'ovf'; return v.toFixed(Math.min(arg ?? 2, 10)); }
     if (arg && arg !== 10) return (v >>> 0).toString(arg).toUpperCase();
@@ -235,11 +263,13 @@ export class Uno {
     const l = (this.lcd = { addr, cols, rows, on: false, light: false, x: 0, y: 0, buf: Array.from({ length: rows }, () => Array(cols).fill(' ')) });
     const put = (s) => { for (const c of s) { if (l.y < rows && l.x < cols) l.buf[l.y][l.x] = c; l.x++; } };
     return {
-      *init() { l.on = true; rt.us += 50000; yield; }, *begin() { l.on = true; rt.us += 50000; yield; },
-      *backlight() { l.light = true; rt.us += 300; }, *noBacklight() { l.light = false; rt.us += 300; },
-      *clear() { l.buf.forEach((r) => r.fill(' ')); l.x = l.y = 0; rt.us += 2000; yield; },
-      *setCursor(x, y) { l.x = x; l.y = y; rt.us += 500; },
-      *print(v, ty, a) { const s = rt.fmt(v, ty, a); put(s); rt.us += 550 * s.length; yield; },
+      // Die Zeiten sind am übersetzten Programm mit der echten Bibliothek gemessen. init() wartet dort über eine Sekunde.
+      *init() { rt.us += 1066000; yield; l.on = true; l.buf.forEach((r) => r.fill(' ')); l.x = l.y = 0; },
+      *display() { l.on = true; rt.us += 396; }, *noDisplay() { l.on = false; rt.us += 396; }, *noCursor() { rt.us += 396; }, *noBlink() { rt.us += 396; },
+      *backlight() { l.light = true; rt.us += 60; }, *noBacklight() { l.light = false; rt.us += 60; }, *setBacklight(v) { l.light = !!v; rt.us += 60; },
+      *clear() { l.buf.forEach((r) => r.fill(' ')); l.x = l.y = 0; rt.us += 2400; yield; }, *home() { l.x = l.y = 0; rt.us += 2400; yield; },
+      *setCursor(x, y) { l.x = x; l.y = y; rt.us += 396; },
+      *print(v, ty, a) { const s = rt.fmt(v, ty, a); put(s); rt.us += 396 * s.length; yield; },
     };
   }
 }

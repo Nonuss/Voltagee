@@ -50,6 +50,11 @@ function werte(name, type, roh, melde) {
   }
   return out;
 }
+// Teil nach Namen finden. Gibt es von einer Art nur eines, gilt auch die Art, etwa sonar statt US1
+export function teilNamens(plan, n) {
+  const g = klein(n), t = plan.teile.find((x) => klein(x.name) === g); if (t) return t;
+  const q = glatt(n), type = Object.hasOwn(CATALOG, q) ? q : Object.hasOwn(TYPNAMEN, q) ? TYPNAMEN[q] : null, L = type ? plan.teile.filter((x) => x.type === type) : []; return L.length === 1 ? L[0] : undefined;
+}
 const PINS = new Map(UNO_PINS.filter(([n]) => n !== 'NC').map(([n]) => [klein(n), n]));
 function pinName(s) { const g = klein(s).replace(/^(uno|arduino)\./, '').replace(/^pin\s*/, ''); if (/^\d+$/.test(g)) return +g < 14 ? `D${+g}` : null; if (g === '3v3') return '3.3V'; if (g === '~') return null; return PINS.get(g) || PINS.get(g.replace(/^~/, '').replace(/^(\d+)$/, 'd$1')) || null; }
 
@@ -73,7 +78,7 @@ export function lies(roh) {
     if (!type) { const x = nah(t0, [...TYPEN, ...Object.keys(TYPNAMEN)]); melde('fehler', 'unbekanntes-teil', name, `Den Typ ${kurz(t0)} gibt es in Voltagee nicht.`, x ? `Meinst du ${TYPNAMEN[x] || x}?` : `Möglich sind ${TYPEN.join(', ')}.`); continue; }
     if (type === 'uno') { uno = { props: defaults('uno') }; continue; } if (type === 'board') { brett = String(d.size ?? d.groesse ?? '') === '830' ? '830' : null; continue; }
     if (nach.has(klein(name))) { melde('fehler', 'name', name, 'Diesen Namen gibt es zweimal.'); continue; }
-    if (pinName(name)) { melde('fehler', 'name', name, 'So heißt schon ein Pin des Arduino.', 'Gib dem Teil einen anderen Namen.'); continue; }
+    if (pinName(name) && !/^[DA]\d+$/i.test(name)) { melde('fehler', 'name', name, 'So heißt schon ein Pin des Arduino.', 'Gib dem Teil einen anderen Namen.'); continue; }
     const t = { name, type, props: werte(name, type, d, melde), stufe: Math.max(0, Math.min(40, d.stufe | 0)), warum: typeof d.warum === 'string' ? d.warum : '', netze: SHAPE[type].kind === 'fixed' ? SHAPE[type].pins.map(() => null) : [null, null, ...(type === 'servo' ? [null] : [])] }; teile.push(t); nach.set(klein(name), t);
   }
   if (String(j.brett) === '830') brett = '830';
@@ -121,7 +126,7 @@ export function baue(plan, opt) {
 
 // Den Aufbau auf der Werkbank als Plan ausgeben, damit eine KI damit weiterarbeiten kann
 export function alsPlan(c, titel = '') {
-  const nl = buildNetlist(c), KURZ = { resistor: 'R', led: 'LED', button: 'TASTER', slide: 'SCHALTER', pot: 'POTI', elko: 'C', kerko: 'C', coil: 'L', diode: 'D_', zener: 'Z', npn: 'Q', pnp: 'Q', mosfet: 'Q', buzzer: 'SUMMER', piezo: 'PIEZO', battery: 'BAT', lab: 'NETZ', ac: 'AC', lamp: 'LAMPE', motor: 'MOTOR', servo: 'SERVO', sonar: 'SONAR', lcd: 'LCD', ldr: 'LDR', ntc: 'NTC', tmp36: 'TMP', relay: 'RELAIS', fuse: 'SI', rgb: 'RGB', seg7: 'ZIFFER', ne555: 'IC', trafo: 'TRAFO', meter: 'MESS' }, z = {}, teile = {}, namen = new Map(); let uno = null;
+  const nl = buildNetlist(c), KURZ = { resistor: 'R', led: 'LED', button: 'TASTER', slide: 'SCHALTER', pot: 'POTI', elko: 'C', kerko: 'C', coil: 'L', diode: 'D', zener: 'Z', npn: 'Q', pnp: 'Q', mosfet: 'Q', buzzer: 'SUMMER', piezo: 'PIEZO', battery: 'BAT', lab: 'NETZ', ac: 'AC', lamp: 'LAMPE', motor: 'MOTOR', servo: 'SERVO', sonar: 'SONAR', lcd: 'LCD', ldr: 'LDR', ntc: 'NTC', tmp36: 'TMP', relay: 'RELAIS', fuse: 'SI', rgb: 'RGB', seg7: 'ZIFFER', ne555: 'IC', trafo: 'TRAFO', meter: 'MESS' }, z = {}, teile = {}, namen = new Map(); let uno = null;
   for (const p of c.parts) { if (p.type === 'board') continue; if (p.type === 'uno') { uno = p; continue; } const k = KURZ[p.type] || 'X', name = `${k}${(z[k] = (z[k] || 0) + 1)}`, d = defaults(p.type), t = { typ: p.type }; for (const q in p.props) if (JSON.stringify(p.props[q]) !== JSON.stringify(d[q])) t[q] = p.props[q]; teile[name] = t; namen.set(p.id, [name, p]); }
   const verbindungen = []; for (const n of nl.nets) { const e = []; for (const ct of n.contacts) { if (!ct.part) continue; if (ct.part === uno?.id) { const q = UNO_PINS[ct.term][0]; if (q !== 'NC') e.push(q); continue; } const [name, p] = namen.get(ct.part), A = anschluesse(p.type, p.props); e.push(`${name}.${A[ct.term][0]}`); } let L = [...new Set(e)]; if (L.includes('GND')) L = L.filter((x) => !/^GND\d$/.test(x)); if (L.includes('5V')) L = L.filter((x) => x !== 'IOREF'); if (L.includes('A4')) L = L.filter((x) => x !== 'SDA'); if (L.includes('A5')) L = L.filter((x) => x !== 'SCL'); if (L.some((x) => /^(\d|[AD]\d|GND|5V|3\.3V|VIN)/.test(x)) ? L.length > 1 : L.length > 1) verbindungen.push(L.sort((a, b) => a.includes('.') - b.includes('.'))); }
   return { titel, teile, verbindungen, ...(uno ? { code: (c.code || '').split('\n') } : {}) };

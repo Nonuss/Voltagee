@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PROJECTS } from '../src/projects/index.js';
-import { lies, baue, alsPlan, schritte, anschluesse, TYPEN, zahl } from '../src/agent/plan.js';
+import { lies, baue, alsPlan, schritte, anschluesse, TYPEN, zahl, teilNamens } from '../src/agent/plan.js';
 import { vergleiche } from '../src/agent/legen.js';
-import { werte, bericht } from '../src/agent/pruefen.js';
+import { werte, bericht, textPasst } from '../src/agent/pruefen.js';
 import { anleitung, BEISPIEL } from '../src/agent/anleitung.js';
 import { SHAPE } from '../src/core/terminals.js';
 import { clashes, sanitize } from '../src/core/edit.js';
@@ -48,4 +48,24 @@ test('Fremde Pläne können nichts einschleusen und halten nichts an', () => {
   const e = werte({ titel: X, teile: { L: { typ: 'led', warum: X }, R: 'resistor' }, verbindungen: [{ an: ['D9', 'R.1'], warum: X }, ['R.2', 'L.plus'], ['L.minus', 'GND']], code: AN }); assert.doesNotMatch(JSON.stringify([e.titel, e.steps]), /<img/);
   for (const p of [null, 5, [], { teile: 5, verbindungen: 5 }, { teile: { A: null }, verbindungen: [null, 5, {}, [null, null]] }, { teile: LED, verbindungen: [['D9', 'R.1'], ['R.2', 'L.plus'], ['L.minus', 'GND']], code: 7, proben: [null, 5, { setze: 3, erwarte: null, warte: 'x' }], reihen: [5, ['L', 'L'], null] }]) assert.equal(typeof werte(p).ok, 'boolean');
   const t0 = performance.now(); werte({ teile: LED, verbindungen: [['D9', 'R.1'], ['R.2', 'L.plus'], ['L.minus', 'GND']], code: 'void setup(){while(1);}\nvoid loop(){}' }); assert.ok(performance.now() - t0 < 5000);
+});
+const plan1 = (o) => ({ teile: { D1: { typ: 'led', color: 'rot' }, R1: { typ: 'resistor', r: 220 } }, verbindungen: [['D9', 'R1.1'], ['R1.2', 'D1.plus'], ['D1.minus', 'GND']], code: 'void setup(){pinMode(9,OUTPUT);digitalWrite(9,HIGH);}\nvoid loop(){}', proben: [{ erwarte: { D1: 'an' } }], ...o });
+test('Ein Teil darf D1 heißen, aber nicht GND', () => {
+  const e = werte(plan1()); assert.equal(e.ok, true, JSON.stringify(e.meldungen));
+  const g = lies({ teile: { GND: { typ: 'led' } }, verbindungen: [] }); assert.ok(g.meldungen.some((m) => m.code === 'name'));
+});
+test('Die Art gilt als Name, wenn es nur ein solches Teil gibt', () => {
+  const l = lies(plan1()).plan; assert.equal(teilNamens(l, 'led').name, 'D1'); assert.equal(teilNamens(l, 'sonar'), undefined);
+  const z = lies(plan1({ teile: { A: { typ: 'led' }, B: { typ: 'led' }, R1: { typ: 'resistor', r: 220 } }, verbindungen: [['D9', 'R1.1'], ['R1.2', 'A.plus', 'B.plus'], ['A.minus', 'B.minus', 'GND']] })).plan; assert.equal(teilNamens(z, 'led'), undefined);
+});
+test('Messwerte mit Einheit dürfen ein wenig abweichen, andere Zahlen nicht', () => {
+  assert.ok(textPasst('Abstand: 251 cm', '250 cm')); assert.ok(textPasst('21.4 C', '21.5 C')); assert.ok(!textPasst('Abstand: 260 cm', '250 cm')); assert.ok(!textPasst('1250 cm', '250 mm'));
+  assert.ok(!textPasst('Punkte 11', 'Punkte 10')); assert.ok(!textPasst('Zahl 2 von 3', 'Zahl 1 von 3')); assert.ok(textPasst('a (3 V) [x]', '(3 V) [x]')); assert.ok(!textPasst('', '5 V'));
+});
+const schalter = (warte) => ({ teile: { T1: { typ: 'button' }, LED1: { typ: 'led', color: 'rot' }, R1: { typ: 'resistor', r: 220 } }, verbindungen: [['D2', 'T1.1'], ['T1.2', 'GND'], ['D9', 'R1.1'], ['R1.2', 'LED1.plus'], ['LED1.minus', 'GND']],
+  code: `bool an=false; int alt=HIGH;\nvoid setup(){pinMode(2,INPUT_PULLUP);pinMode(9,OUTPUT);}\nvoid loop(){int z=digitalRead(2); if(z!=alt){ if(z==LOW) an=!an; alt=z; ${warte} } digitalWrite(9,an);}`,
+  proben: [{ was: 'der erste Druck schaltet ein', setze: { T1: 'gedrückt' }, erwarte: { LED1: 'an' } }, { was: 'beim Loslassen bleibt es an', setze: { T1: 'los' }, erwarte: { LED1: 'an' } }, { was: 'der zweite Druck schaltet aus', setze: { T1: 'gedrückt' }, erwarte: { LED1: 'aus' } }] });
+test('Prellende Taster: mit Wartezeit gut, ohne kommt eine Warnung', () => {
+  assert.deepEqual(fehler(werte(schalter('delay(20);'))), []);
+  const e = werte(schalter('')), m = e.meldungen.find((x) => x.code === 'prellen'); assert.ok(m, JSON.stringify(e.meldungen)); assert.match(m.text, /der erste Druck schaltet ein/); assert.equal(e.ok, false);
 });

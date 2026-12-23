@@ -39,7 +39,7 @@ Ohne Zugriff auf einen Browser oder ein Terminal gibst du den Plan einfach aus. 
 ${JSON.stringify(BEISPIEL, null, 2).replace(/\[\n\s+("[^"\n]+"),\n\s+("[^"\n]+")\n\s+\]/g, '[$1, $2]').replace(/\{\n\s+("typ": "[a-z]+")(?:,\n\s+("[a-z]+": [^\n{}]+))?\n\s+\}/g, (_, a, b) => `{ ${a}${b ? `, ${b}` : ''} }`)}
 \`\`\`
 
-- \`teile\`: Name und Typ. Namen bestehen aus Buchstaben und Ziffern und dürfen nicht wie ein Pin heißen.
+- \`teile\`: Name und Typ. Namen bestehen aus Buchstaben und Ziffern.
 - \`verbindungen\`: jede Zeile ist eine Verbindung mit zwei oder mehr Enden. Teile schreibst du als \`Name.anschluss\`, Pins als \`D0\` bis \`D13\`, \`A0\` bis \`A5\`, \`GND\`, \`5V\`, \`3.3V\`, \`VIN\`. Mehrere Verbindungen am selben Anschluss sind erlaubt.
 - \`reihen\`: freiwillig. Teile, die der Reihe nach von links nach rechts nebeneinander sitzen sollen, zum Beispiel \`[["T1", "T2", "T3"], ["LED1", "LED2", "LED3"]]\`. Nimm das für Tasten, Balkenanzeigen und Lauflichter.
 - \`brett\`: freiwillig. \`"830"\` nimmt gleich das große Steckbrett, sonst entscheidet Voltagee.
@@ -49,10 +49,11 @@ ${JSON.stringify(BEISPIEL, null, 2).replace(/\[\n\s+("[^"\n]+"),\n\s+("[^"\n]+")
 
 ## Proben
 
-- \`setze\`: Taster \`"gedrückt"\` oder \`"los"\`, Schalter \`"rechts"\` oder \`"links"\`, Potentiometer 0 bis 1, \`ldr\` in Lux, \`ntc\` und \`tmp36\` in °C, \`sonar\` in cm. Ein Taster bleibt gedrückt, bis du ihn loslässt.
+- \`setze\` und \`erwarte\` nennen Teile immer beim Namen, nie nach Typ oder Pin, zum Beispiel \`"setze": { "POTI1": 0.5, "US1": 40 }\`.
+- \`setze\`: Taster \`"gedrückt"\` oder \`"los"\`, Schalter \`"rechts"\` oder \`"links"\`, Potentiometer 0 bis 1, \`ldr\` in Lux, \`ntc\` und \`tmp36\` in °C, \`sonar\` in cm. Ein Taster bleibt gedrückt, bis du ihn loslässt. Er prellt dabei wie ein echter.
 - \`sende\`: Text an den seriellen Monitor.
 - \`warte\`: Sekunden bis zur Prüfung, ohne Angabe 0.5, höchstens 20.
-- \`erwarte\`: \`"an"\`, \`"aus"\` oder \`"blinkt"\` für LED, Lampe, Summer, Piezo, Motor und Relais. Servo: Winkel \`90\` oder Bereich \`[80, 100]\`. LCD: ein Text, der darauf stehen muss. \`"seriell"\`: ein Text, der im Monitor steht. \`"R1.2": [2.4, 2.6]\`: Spannung gegen GND in Volt.
+- \`erwarte\`: \`"an"\`, \`"aus"\` oder \`"blinkt"\` für LED, Lampe, Summer, Piezo, Motor und Relais. Servo: Winkel \`90\` oder Bereich \`[80, 100]\`. LCD: ein Text, der darauf stehen muss. \`"seriell"\`: ein Text, der seit dem Start im Monitor aufgetaucht ist. Bei Zahlen mit Einheit wie \`250 cm\` sind 1 Prozent Abweichung erlaubt. \`"R1.2": [2.4, 2.6]\`: Spannung gegen GND in Volt.
 
 ## Bauteile
 
@@ -67,10 +68,11 @@ Beim NPN PN2222A und BC547 heißen die Anschlüsse immer c, b und e, Voltagee ke
 - Jede LED braucht einen eigenen Vorwiderstand. An 5 V: Rot, Gelb und Orange 220 Ω, Grün, Blau und Weiß 150 Ω. Auch jeder Balken der Siebensegment-Anzeige braucht einen (330 Ω).
 - Ein Pin liefert höchstens 20 mA, alle zusammen höchstens 200 mA.
 - Motor, Relais und Lampe nie direkt an einen Pin: MOSFET mit \`source\` an GND, \`gate\` über 220 Ω an den Pin, \`drain\` an die Last, das andere Ende der Last an 5V. Bei Motor und Relais dazu eine Diode mit \`minus\` an 5V und \`plus\` am Drain.
-- Taster zwischen Pin und GND, im Code \`INPUT_PULLUP\`. Gedrückt liest man LOW.
+- Taster zwischen Pin und GND, im Code \`INPUT_PULLUP\`. Gedrückt liest man LOW. Echte Taster prellen: Nach jeder erkannten Änderung mindestens 20 ms warten, bevor du wieder liest.
+- Potentiometer: \`rechts\` an 5V, \`links\` an GND, \`mitte\` an den analogen Pin. So steigt der Wert beim Aufdrehen, und 1 ist ganz aufgedreht.
 - LDR und NTC bilden mit 10 kΩ einen Spannungsteiler an einem analogen Pin.
 - \`analogWrite\` geht nur an 3, 5, 6, 9, 10, 11. Solange \`tone()\` läuft, sind 3 und 11 dafür tabu, mit \`Servo.h\` 9 und 10.
-- Das LCD hängt an A4 (\`sda\`) und A5 (\`scl\`). Dann sind diese beiden Pins vergeben. Adresse 0x27, 16 Zeichen, 2 Zeilen.
+- Das LCD hängt an A4 (\`sda\`) und A5 (\`scl\`). Dann sind diese beiden Pins vergeben. Adresse 0x27, 16 Zeichen, 2 Zeilen. Starten mit \`lcd.init()\` und \`lcd.backlight()\`, das dauert eine gute Sekunde.
 - Lass D0 und D1 frei, sie gehören dem seriellen Monitor.
 - Der Aufbau muss auf ein Steckbrett mit 63 Spalten passen. Bis etwa 35 Teile geht das gut.
 
@@ -81,8 +83,9 @@ Voltagee versteht einen Teil von C++. Zahlen verhalten sich wie am Uno: \`int\` 
 - Funktionen: ${[...BEFEHLE.funktionen, 'abs', 'min', 'max', 'sq', 'constrain', 'sizeof'].map((x) => `\`${x}\``).join(', ')}
 - Bibliotheken: \`Servo.h\`, \`LiquidCrystal_I2C.h\`, \`Wire.h\`
 ${Object.entries(BEFEHLE.klassen).map(([k, v]) => `- ${k}: ${v.map((x) => `\`${x}\``).join(', ')}`).join('\n')}
-- Erlaubt sind eigene Funktionen, Felder, \`enum\`, \`switch\`, \`static\` und einfache \`#define\`.
-- Nicht erlaubt sind Zeiger, Referenzen, \`struct\`, \`class\`, Interrupts und andere Bibliotheken.
+- Erlaubt sind eigene Funktionen mit Vorgabewerten, Felder, \`enum\`, \`switch\`, \`static\`, \`constexpr\`, \`auto\`, \`const char*\` für Text, \`for (int x : feld)\` und einfache \`#define\`.
+- Text und Zahl verbindest du mit \`String("Wert: ") + zahl\`, nie mit \`"Wert: " + zahl\`.
+- Nicht erlaubt sind andere Zeiger, Referenzen, \`struct\`, \`class\`, \`enum class\`, Makros mit Klammern, Interrupts und andere Bibliotheken.
 - Umlaute auf dem LCD vermeiden, das echte Display zeigt sie falsch an.
 
 ## Prüfen
