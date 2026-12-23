@@ -10,10 +10,12 @@ Lern- und Bauwerkzeug für Elektronik. Leitidee und Gestaltungswerte stehen in `
 
 ## Aufbau
 - `src/core`: Rechenkern ohne DOM. `sim.js` (Simulation, Messfenster), `elements.js` (Bauteilmodelle), `sketch.js` (Arduino-Übersetzer), `netlist`, `edit`, `terminals`.
+  Der Übersetzer darf nichts annehmen, was avr-gcc für den Uno ablehnt oder anders rechnet (Text + Zahl, zwei Texte mit +, `lcd.begin()`), siehe `test/sketch.test.js`. Displayzeiten in `uno.js` sind mit der echten Bibliothek gemessen (`init()` rund 1,07 s).
 - `src/advisor`: Helfer, der Fehler findet und Vorschläge baut.
   `passend.js` rechnet den richtigen Wert für das gewählte Teil (LED, Widerstand, Sicherung). Warnung, Tipp und Auswahl müssen denselben Wert nennen, siehe `test/passend.test.js`.
   `richtung.js` dreht falsch gesteckte LEDs und Summer nach jeder Änderung um. Von Hand Umgepoltes trägt `fest: true` und bleibt.
 - `src/agent`: Agentenmodus für KI (`#/agent`, `window.voltagee`, `#plan=`, `werkzeug/plan.mjs`). `plan.js` liest Pläne, `legen.js` legt und verdrahtet sie, `pruefen.js` simuliert und meldet, `anleitung.js` ist der Text für die KI.
+  Taster prellen in den Proben (`PRELLEN` in `pruefen.js`), unbekannte Felder in Proben sind Fehler, Zahlen mit Einheit dürfen 1 Prozent abweichen.
   Nach Änderungen an Katalog, Arduino-Befehlen oder Anleitung: `npm run anleitung` (schreibt `public/agent.md`).
 - `src/tutorials`: Tutorials in Kapiteln, je Datei Teile, Verbindungen, Code, Ziele (`seh`) und Proben. Nach Änderungen an Teilen oder Verbindungen: `npm run legen` (schreibt `aufbau.json`). Ablauf in `src/ui/tutorial.js`.
 - `src/parts`: Katalog und Zeichnungen. `src/projects`: 22 Projekte.

@@ -73,3 +73,6 @@ test('Erfundene Felder in Proben fallen auf, Proben ohne Erwartung gelten nicht 
   const e = werte(plan1({ proben: [{ was: 'erst an, dann aus', setze2: { D1: 1 }, erwarte: { D1: 'an' } }] })); assert.equal(e.ok, false); assert.match(e.meldungen.find((m) => m.code === 'probe').text, /setze2/);
   const o = werte(plan1({ proben: [{ was: 'nur warten', warte: 0.2 }] })); assert.equal(o.ok, true); assert.equal(o.proben[0].offen, true);
 });
+test('Der ausgegebene Plan nennt nur Anschlüsse, die in der Anleitung stehen', () => {
+  for (const p of PROJECTS) for (const v of alsPlan(p.make().c).verbindungen) for (const e of v) assert.doesNotMatch(e, /\.\d+b$/, `${p.title}: ${e}`);
+});
