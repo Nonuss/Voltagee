@@ -139,6 +139,7 @@ export function sanitize(raw) {
       else if (q[k] !== undefined && Number.isFinite(+q[k])) props[k] = Math.min(o[1], Math.max(o[0], +q[k]));
     }
     const p = { id: uid(r.type[0]), type: r.type, x: num(r.x), y: num(r.y), rot: s.norot ? 0 : ((Math.round(+r.rot) || 0) % 4 + 4) % 4, props };
+    if (r.fest === true && ['led', 'buzzer'].includes(r.type)) p.fest = true;
     if (s.def) { if (!Array.isArray(r.ends) || r.ends.length !== s.def.length) continue; p.ends = r.ends.map(pt); }
     out.parts.push(p);
   }

@@ -15,8 +15,9 @@ import { advise, wertFuer } from '../advisor/index.js';
 import { autoPlace } from '../core/place.js';
 import { explain } from './explain.js';
 import { lage } from './strom.js';
+import { Ruhe, Satz } from './ruhe.js';
 import { ramp, scale } from './flow.js';
-import { guideHtml, guideAct, guideTick } from './guide.js';
+import { guideHtml, guideAct, guideTick, guideZiele } from './guide.js';
 import { openLibrary } from './library.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -27,7 +28,7 @@ void DEFS;
 const VIEWS = [['bauen', 'Bauen', 'wrench'], ['strom', 'Strom', 'lightning'], ['nachschlagen', 'Nachschlagen', 'book-open']];
 export function initBar() {
   $('.views').innerHTML = VIEWS.map(([v, l, i]) => `<a href="#/${v}" data-v="${v}">${icon(i)}<span>${l}</span></a>`).join('');
-  $('.tools').innerHTML = `<button class="btn" data-t="lib">${icon('folder-open')}<span>Projekte</span></button>
+  $('.tools').innerHTML = `<button class="btn" data-t="lib" aria-label="Tutorials und Projekte">${icon('folder-open')}<span>Tutorials</span></button>
   <div class="grp edit"><button class="ib" data-t="undo" aria-label="Rückgängig" title="Rückgängig (⌘Z)">${icon('arrow-u-up-left')}</button><button class="ib" data-t="redo" aria-label="Wiederholen" title="Wiederholen (⇧⌘Z)">${icon('arrow-u-up-right')}</button></div>
   <button class="ib run" data-t="run"></button>
   <button class="ib" data-t="sound"></button><button class="btn" data-t="share">${icon('share-network')}<span>Teilen</span></button>`;
@@ -64,7 +65,8 @@ export function placeAuto(type, props) {
 }
 
 // ---------- Rechte Spalte ----------
-let side, list = [], sig = '', insSig = '';
+let side, list = [], sig = '', insSig = '', stand = 0, zeiger = 0;
+const ruhe = new Ruhe(), satz = new Satz(), uhr = () => performance.now() / 1000;
 // Was eingeklappt ist, merkt sich der Browser. Die Vorschläge öffnen sich nur von selbst, wenn etwas fehlt.
 const klapp = { zu: false, wert: false }; let offen = false, noetig = true;
 try { Object.assign(klapp, JSON.parse(localStorage.getItem('voltagee-klapp') || '{}')); } catch { /* gesperrt */ }
@@ -84,23 +86,24 @@ export function initSide() {
   schmal.addEventListener('change', klappen);
   $('.adv .falt').onclick = () => { if (istOffen()) { offen = false; if (noetig) klapp.zu = true; } else { klapp.zu = false; offen = !noetig; } merken(); klappen(); };
   $('.advlist').addEventListener('click', (e) => {
-    const a = e.target.closest('[data-adv]'); if (!a) return; const it = list.find((x) => x.id === a.dataset.adv), f = e.target.closest('[data-fix]'); if (!it) return;
+    const a = e.target.closest('[data-adv]'); if (!a) return; if (e.target.closest('[data-fix]')) stand++; const it = list.find((x) => x.id === a.dataset.adv), f = e.target.closest('[data-fix]'); if (!it) return;
     if (f) { const fx = it.fixes[+f.dataset.fix]; showGhost(null); aim([]); if (fx.act) { fx.act({ sound: () => { setSound(true); bar(); }, view: (v) => { location.hash = `#/${v}`; }, code: (n) => (n ? gotoLine(n) : showTab('code')), scope: () => showTab('scope') }); refresh(true); return; } const code = app.c.code; let ids; commit((c) => { ids = fx.run(c); }); if (app.c.code !== code) { app.codeError = app.sim.setCode(app.c.code); emit('code'); emit('compiled'); } select(Array.isArray(ids) ? ids.filter((i) => byId(app.c, i)) : []); fx.done && toast(fx.done); refresh(true); emit('built'); }
     else if (!e.target.closest('a') && it.targets?.length) { goTo(it.targets[0]); }
   });
   const hov = (e) => { const a = e.target.closest?.('[data-adv]'), it = a && list.find((x) => x.id === a.dataset.adv); aim(it?.targets || []); const f = e.target.closest?.('[data-fix]'), fx = f && it?.fixes[+f.dataset.fix]; if (fx?.run) { const g = structuredClone(app.c); try { fx.run(g); } catch { return; } const old = new Map([...app.c.parts, ...app.c.wires].map((o) => [o.id, JSON.stringify(o)])); const nw = (o) => old.get(o.id) !== JSON.stringify(o); showGhost({ parts: g.parts.filter(nw), wires: g.wires.filter(nw) }); } else showGhost(null); };
-  $('.advlist').addEventListener('pointerover', (e) => e.pointerType !== 'touch' && hov(e)); $('.advlist').addEventListener('focusin', hov); $('.advlist').addEventListener('pointerleave', () => { aim([]); showGhost(null); });
+  $('.advlist').addEventListener('pointerover', (e) => { if (e.pointerType !== 'touch') hov(e); }); $('.advlist').addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') zeiger = uhr() + 4; }); $('.advlist').addEventListener('focusin', hov); $('.advlist').addEventListener('pointerleave', () => { zeiger = 0; aim([]); showGhost(null); });
   $('.ins').addEventListener('click', insClick); $('.ins').addEventListener('input', insInput); $('.ins').addEventListener('change', insInput);
   $('.guide').addEventListener('click', guideAct); $('.lesen').addEventListener('click', lesenAct); $('.lesen').addEventListener('change', lesenAct);
-  on('sel circuit view', () => { inspector(true); }); on('circuit view compiled run', () => refresh(true)); on('view guide', layout); on('sel', () => { if (app.sel.size && matchMedia('(max-width: 899px)').matches && app.view !== 'nachschlagen') document.documentElement.classList.add('has-sel'); else document.documentElement.classList.remove('has-sel'); });
+  on('sel circuit view', () => { inspector(true); }); on('circuit compiled', () => { stand++; }); on('circuit view compiled run', () => refresh(true)); on('gedreht', (g) => toast(`${g[0].type === 'led' ? 'Die LED' : 'Der Summer'} wurde passend gedreht. ${g[0].type === 'led' ? 'Das lange Bein' : 'Plus'} gehört zur Plusseite.`)); on('view guide', layout); on('sel', () => { if (app.sel.size && matchMedia('(max-width: 899px)').matches && app.view !== 'nachschlagen') document.documentElement.classList.add('has-sel'); else document.documentElement.classList.remove('has-sel'); });
   layout();
 }
 function layout() {
   const st = app.view === 'strom'; document.documentElement.classList.toggle('guiding', !!app.guide && app.view === 'bauen'); $('.lesen').hidden = !st; $('.adv').hidden = st || !!app.guide; $('.guide').hidden = st || !app.guide; if (st) lesen(); if (app.guide) $('.guide').innerHTML = guideHtml(); inspector(true);
 }
 export function refresh(force) {
-  if (app.view === 'nachschlagen') return; if (app.guide) { guideTick(); }
-  list = advise(app); const s = JSON.stringify(list.map((x) => [x.id, x.level, x.title, x.text, x.fixes?.map((f) => f.label)])); werte(); if (s === sig) return; sig = s;
+  if (app.view === 'nachschlagen' || app.view === 'agent') return; if (app.guide) { guideTick(); }
+  if (uhr() < zeiger && !force) return; // nichts unter der Maus verschieben
+  list = ruhe.liste(advise(app), uhr(), stand); const s = JSON.stringify(list.map((x) => [x.id, x.level, x.title, x.text, x.fixes?.map((f) => f.label)])); werte(); if (s === sig) return; sig = s;
   const bad = list.some((x) => x.level === 'fehler'), warn = list.some((x) => x.level === 'warnung'), idle = !app.c.parts.length;
   noetig = bad || warn || idle; if (noetig) offen = false; klappen();
   $('.adv h2 span').textContent = idle ? 'So fängst du an' : bad ? 'Das fehlt noch' : warn ? 'Das solltest du ändern' : 'Funktioniert. Das passt dazu';
@@ -131,12 +134,13 @@ function inspector(force) {
   const rat = $('.rat', box); if (rat) rat.ontoggle = () => { if (klapp.wert !== rat.open) { klapp.wert = rat.open; merken(); } };
   werte(); live();
 }
+const wechselt = (o) => (['led', 'rgb', 'seg7', 'lamp'].includes(o.type) ? 'Geht ständig an und aus. Eingeschaltet gilt:' : 'Der Strom wechselt ständig. Wenn er fließt, gilt:');
 export function live() {
   const box = $('.ins'), dl = $('.live', box); if (!dl || app.sel.size !== 1) return; const o = byId(app.c, [...app.sel][0]), { sim } = app; if (!o || !sim.vMean) return; let rows = [];
   const V = (n) => (n >= 0 ? netText(sim, n) : 'frei');
   if (isWire(o)) { rows = [['Strom', wireText(sim, o.id), 'i'], ['Spannung gegen GND', V(sim.nl.netAt(...o.a)), 'u']]; }
   else {
-    const e = sim.elById.get(o.id), st = sim.st(o.id), say = $('.say', box); if (say) { const t = st.broken ? `${st.broken}` : explain(o, e, sim); if (say.__t !== t) { say.__t = t; say.innerHTML = st.broken ? `<strong>Kaputt: ${esc(t)}</strong> <button class="btn sm pri" data-i="heal">Neues Teil einsetzen</button>` : t; say.classList.toggle('bad', !!st.broken); } }
+    const e = sim.elById.get(o.id), st = sim.st(o.id), say = $('.say', box); if (say) { const roh = st.broken ? `${st.broken}` : explain(o, e, sim), z = satz.zeige(o.id, roh, !!e && [...e.mean].some((x) => Math.abs(x) > 2e-6), uhr()), t = st.broken ? roh : z.blinkt ? `${wechselt(o)} ${z.text}` : z.text; if (say.__t !== t) { say.__t = t; say.innerHTML = st.broken ? `<strong>Kaputt: ${esc(t)}</strong> <button class="btn sm pri" data-i="heal">Neues Teil einsetzen</button>` : t; say.classList.toggle('bad', !!st.broken); } }
     if (e && e.n.length === 2) { rows = [['Spannung', dropText(e), 'u'], ['Strom', curText(e), 'i']]; const P = Math.abs(e.q.P); if (!['elko', 'kerko', 'meter', 'coil'].includes(o.type)) rows.push(['Leistung', si(P < 1e-7 ? 0 : P, 'W')]); }
     else if (e && o.type !== 'uno') rows = pinNames(o).map((n, i) => [n, V(e.n[i]), 'u']);
     else if (e) rows = [['Versorgung', si(st.v5 || 0, 'V'), 'u'], ['Strom aus dem 5-V-Pin', si(Math.abs(e.q.m[e.n5 ?? 13] || 0), 'A'), 'i']];
@@ -150,7 +154,7 @@ function insClick(e) {
   if (a === 'heal') { heal(id); }
   if (a === 'wert') { const f = $('.ins .rat').__w?.fix; if (!f) return; let ids; commit((c) => { ids = f.run(c); }); for (const x of f.heal || []) app.sim.states.delete(x); if (f.heal) changed(); insSig = ''; select(byId(app.c, id) ? [id] : ids); inspector(); refresh(true); emit('built'); toast('Eingesetzt'); }
 }
-export function heal(id) { app.sim.states.delete(id); changed(); insSig = ''; inspector(); refresh(true); }
+export function heal(id) { stand++; app.sim.states.delete(id); changed(); insSig = ''; inspector(); refresh(true); }
 let gest = false;
 function insInput(e) {
   const i = e.target, k = i.dataset.k; if (!k) return; const id = [...app.sel][0], p = byId(app.c, id), f = CATALOG[p.type].fields.find((x) => x[0] === k), kind = i.dataset.kind;
@@ -178,7 +182,7 @@ function lesenAct(e) {
 let rm = '';
 let lt = '';
 function lageZeigen() { const t = lage(app.sim), box = $('.lage'), s = app.view === 'strom' && app.running ? t : ''; if (s === lt) return; lt = s; box.textContent = s; box.hidden = !s; }
-export function tickSide() { live(); lageZeigen(); if (app.view === 'strom') { const t = si(scale.max, 'V', 2); if (t !== rm || !$('.rmax')?.textContent) { rm = t; const m = $('.rmax'); if (m) m.textContent = t; } const a = $('.acnote'); if (a) a.hidden = !alternating(app.sim); } }
+export function tickSide() { live(); if (app.guide?.tut) guideZiele(); lageZeigen(); if (app.view === 'strom') { const t = si(scale.max, 'V', 2); if (t !== rm || !$('.rmax')?.textContent) { rm = t; const m = $('.rmax'); if (m) m.textContent = t; } const a = $('.acnote'); if (a) a.hidden = !alternating(app.sim); } }
 
 // ---------- Leisten auf der Werkbank, Handy ----------
 export function sheet(n) { const d = document.documentElement; if (d.dataset.sheet === n || !n) delete d.dataset.sheet; else d.dataset.sheet = n; document.querySelectorAll('.dock button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.s === d.dataset.sheet)); if (n !== 'code' && drawer.open && matchMedia('(max-width: 899px)').matches) showTab('code', false); if (d.dataset.sheet === 'code') showTab('code', true); }
@@ -197,7 +201,7 @@ let tt; on('toast', (m) => { const t = $('.toast'); t.textContent = m; t.hidden 
 
 // ---------- Teilen ----------
 function shareSheet() {
-  const d = $('dialog.sheet'); d.innerHTML = `<div class="dh"><h2>Teilen und sichern</h2><button class="ib" data-x aria-label="Schließen">${icon('x')}</button></div><p>Der Link enthält den ganzen Aufbau samt Code. Es wird nichts hochgeladen.</p><div class="lnk"><input readonly aria-label="Link zum Aufbau"><button class="btn pri" data-x="copy">${icon('copy')}Link kopieren</button></div><div class="ia"><button class="btn" data-x="save">${icon('download-simple')}Als Datei sichern</button><button class="btn" data-x="load">${icon('file-arrow-up')}Datei öffnen</button><button class="btn" data-x="new">${icon('file-plus')}Leere Werkbank</button></div><p class="legal">Dein Aufbau bleibt nur in diesem Browser gespeichert. <a href="./datenschutz.html">Datenschutz</a> <a href="https://scirostudios.com/impressum.html">Impressum</a></p><input type="file" accept=".json,application/json" hidden>`;
+  const d = $('dialog.sheet'); d.innerHTML = `<div class="dh"><h2>Teilen und sichern</h2><button class="ib" data-x aria-label="Schließen">${icon('x')}</button></div><p>Der Link enthält den ganzen Aufbau samt Code. Es wird nichts hochgeladen.</p><div class="lnk"><input readonly aria-label="Link zum Aufbau"><button class="btn pri" data-x="copy">${icon('copy')}Link kopieren</button></div><div class="ia"><button class="btn" data-x="save">${icon('download-simple')}Als Datei sichern</button><button class="btn" data-x="load">${icon('file-arrow-up')}Datei öffnen</button><button class="btn" data-x="new">${icon('file-plus')}Leere Werkbank</button></div><p>Du willst eine KI bauen lassen? <a href="#/agent" data-x>Zum Agentenmodus</a></p><p class="legal">Dein Aufbau bleibt nur in diesem Browser gespeichert. <a href="./datenschutz.html">Datenschutz</a> <a href="https://scirostudios.com/impressum.html">Impressum</a></p><input type="file" accept=".json,application/json" hidden>`;
   packLink().then((l) => { $('.lnk input', d).value = l; }).catch(() => { $('.lnk input', d).value = 'Dein Browser kann keinen Link erzeugen. Sichere die Datei.'; });
   const inp = $('input[type=file]', d);
   inp.onchange = async () => { try { open(sanitize(JSON.parse(await inp.files[0].text())), inp.files[0].name.replace(/\.json$/, '')); d.close(); toast('Aufbau geöffnet.'); } catch { toast('Diese Datei enthält keinen Voltagee-Aufbau.'); } };
@@ -207,7 +211,7 @@ function shareSheet() {
 }
 // Leere Werkbank
 export function initEmpty() {
-  const e = $('.empty'); e.innerHTML = `<h2>Leere Werkbank</h2><p>Zieh links ein Bauteil heraus oder starte mit einem dieser Aufbauten.</p><div class="ia"><button class="btn pri" data-e="uno">Arduino und Steckbrett</button><button class="btn" data-e="bat">Batterie und Steckbrett</button><button class="btn" data-e="lib">Fertige Projekte ansehen</button></div>`;
+  const e = $('.empty'); e.innerHTML = `<h2>Leere Werkbank</h2><p>Zieh links ein Bauteil heraus oder starte mit einem dieser Aufbauten.</p><div class="ia"><button class="btn pri" data-e="uno">Arduino und Steckbrett</button><button class="btn" data-e="bat">Batterie und Steckbrett</button><button class="btn" data-e="lib">Tutorials und Projekte</button></div>`;
   e.onclick = (ev) => { const x = ev.target.closest('[data-e]')?.dataset.e; if (!x) return; if (x === 'lib') return openLibrary(); commit((c) => { autoPlace(c, 'board'); autoPlace(c, x === 'uno' ? 'uno' : 'battery'); }); emit('fit'); };
   const f = () => { e.hidden = app.c.parts.length > 0 || app.view !== 'bauen'; }; on('circuit view', f); f();
 }

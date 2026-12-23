@@ -7,6 +7,8 @@ import { kindOf, isStand } from '../core/terminals.js';
 import { icon } from './icons.js';
 import { startGuide, openProject } from './guide.js';
 import { titleOf } from '../lexikon/titles.js';
+import { TUTORIALS, tutorial } from '../tutorials/index.js';
+import { aufbau, starte, stand, steil } from './tutorial.js';
 
 const d = document.querySelector('dialog.lib');
 export function picture(c, crop) {
@@ -14,9 +16,15 @@ export function picture(c, crop) {
   return `<svg${h ? ' preserveAspectRatio="xMidYMid slice"' : ''} viewBox="${(b.x - m) * U} ${(b.y - m) * U} ${(b.w + 2 * m) * U} ${(b.h + 2 * m) * U}" aria-hidden="true">${c.parts.filter(base).map(drawPart).join('')}${c.parts.filter((p) => !base(p) && lie(p)).map(drawPart).join('')}${c.wires.map((w) => wireSvg(wireCurve(w), w.color)).join('')}${c.parts.filter((p) => !base(p) && !lie(p)).map(drawPart).join('')}</svg>`;
 }
 const pics = new Map(), pic = (p, crop) => { const k = p.id + (crop ? '+' : ''); if (!pics.has(k)) pics.set(k, picture(p.make().c, crop)); return pics.get(k); };
+const tpic = new Map(), tbild = (id) => { if (!tpic.has(id)) tpic.set(id, picture(aufbau(id).c)); return tpic.get(id); };
+function tdetail(id) {
+  const t = tutorial(id), s = stand(id), mitten = s && s.phase !== 'ende' && (s.kap > 0 || s.phase !== 'lesen');
+  d.innerHTML = `<div class="dh"><button class="btn" data-back>${icon('arrow-left')}Alle Tutorials</button><button class="ib" data-x aria-label="Schließen">${icon('x')}</button></div><div class="det"><div class="cp big">${tbild(id)}</div><div class="dt"><h2>${t.titel}</h2><p>${t.kurz}</p><div class="ia">${mitten ? `<button class="btn pri" data-tw="${id}">Weitermachen: ${t.kapitel[s.kap].titel}</button><button class="btn" data-tgo="${id}">Von vorne beginnen</button>` : `<button class="btn pri" data-tgo="${id}">Tutorial starten</button>`}<button class="btn" data-topen="${id}">Fertig aufgebaut öffnen</button></div><h3>Das lernst du</h3><ul class="lern">${t.lernst.map((x) => `<li>${x}</li>`).join('')}</ul><h3>Kapitel</h3><ul class="lern">${t.kapitel.map((k) => `<li>${k.titel}</li>`).join('')}</ul><h3>Teile, falls du es echt nachbauen willst</h3><p>${steil(id).join(', ')}</p></div></div>`;
+  d.querySelector('.btn.pri').focus();
+}
 function list() {
-  d.innerHTML = `<div class="dh"><h2>Projekte</h2><button class="ib" data-x aria-label="Schließen">${icon('x')}</button></div><div class="libl">${GROUPS.map(([g, n]) => `<section><h3>${n}</h3><div class="cards">${PROJECTS.filter((p) => p.group === g).map((p) => `<button class="card" data-p="${p.id}"><span class="cp" data-pic="${p.id}"></span><strong>${p.title}</strong><span>${p.text}</span></button>`).join('')}</div></section>`).join('')}</div>`;
-  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.innerHTML = pic(project(e.target.dataset.pic), true); io.unobserve(e.target); } }), { root: d, rootMargin: '300px' }); d.querySelectorAll('[data-pic]').forEach((x) => io.observe(x));
+  d.innerHTML = `<div class="dh"><h2>Tutorials und Projekte</h2><button class="ib" data-x aria-label="Schließen">${icon('x')}</button></div><div class="libl"><section><h3>Tutorials, Schritt für Schritt</h3><p class="lt">Ganze Projekte in Kapiteln: aufbauen, Code verstehen, ausprobieren.</p><div class="cards tuts">${TUTORIALS.map((t) => `<button class="card" data-tut="${t.id}"><span class="cp" data-tpic="${t.id}"></span><strong>${t.titel}</strong><span>${t.kurz}</span></button>`).join('')}</div></section>${GROUPS.map(([g, n]) => `<section><h3>${n}</h3><div class="cards">${PROJECTS.filter((p) => p.group === g).map((p) => `<button class="card" data-p="${p.id}"><span class="cp" data-pic="${p.id}"></span><strong>${p.title}</strong><span>${p.text}</span></button>`).join('')}</div></section>`).join('')}<section><h3>Von einer KI bauen lassen</h3><p class="lt">Im Agentenmodus entwirft deine KI den Steckplan, Voltagee baut ihn auf und prüft ihn.</p><a class="btn" href="#/agent">${icon('sparkle')}Zum Agentenmodus</a></section></div>`;
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.innerHTML = e.target.dataset.tpic ? tbild(e.target.dataset.tpic) : pic(project(e.target.dataset.pic), true); io.unobserve(e.target); } }), { root: d, rootMargin: '300px' }); d.querySelectorAll('[data-pic], [data-tpic]').forEach((x) => io.observe(x));
 }
 function detail(id) {
   const p = project(id);
@@ -25,7 +33,10 @@ function detail(id) {
 }
 d.addEventListener('click', (e) => {
   if (e.target === d) return d.close(); const q = (s) => e.target.closest(s);
-  if (q('[data-x]')) return d.close(); if (q('[data-back]')) { const id = d.dataset.at; list(); d.querySelector(`[data-p="${id}"]`)?.focus(); d.scrollTop = +d.dataset.top || 0; return; } if (q('[data-p]')) { d.dataset.top = d.scrollTop; d.dataset.at = q('[data-p]').dataset.p; d.scrollTop = 0; detail(q('[data-p]').dataset.p); return; }
-  if (q('[data-go]')) { d.close(); startGuide(q('[data-go]').dataset.go); } if (q('[data-open]')) { d.close(); openProject(q('[data-open]').dataset.open); } if (q('.glinks a')) d.close();
+  if (q('[data-x]')) return d.close(); if (q('[data-back]')) { const id = d.dataset.at; list(); d.querySelector(`[data-p="${id}"], [data-tut="${id}"]`)?.focus(); d.scrollTop = +d.dataset.top || 0; return; } if (q('[data-p]')) { d.dataset.top = d.scrollTop; d.dataset.at = q('[data-p]').dataset.p; d.scrollTop = 0; detail(q('[data-p]').dataset.p); return; }
+  if (q('[data-tut]')) { d.dataset.top = d.scrollTop; d.dataset.at = q('[data-tut]').dataset.tut; d.scrollTop = 0; return tdetail(d.dataset.at); }
+  if (q('[data-tgo]')) { d.close(); return starte(q('[data-tgo]').dataset.tgo); } if (q('[data-tw]')) { const id = q('[data-tw]').dataset.tw, s = stand(id); d.close(); return starte(id, s.kap, s.phase); }
+  if (q('[data-topen]')) { const id = q('[data-topen]').dataset.topen, t = tutorial(id), b = aufbau(id); d.close(); return openProject({ id, title: t.titel, text: t.kurz, tryit: t.kapitel.at(-1).probier, lex: t.lex, make: () => ({ c: b.c, steps: b.steps }), nur: true }); }
+  if (q('[data-go]')) { d.close(); startGuide(q('[data-go]').dataset.go); } if (q('[data-open]')) { d.close(); openProject(q('[data-open]').dataset.open); } if (q('.glinks a, a.btn')) d.close();
 });
-export function openLibrary(id) { list(); d.showModal(); d.scrollTop = 0; if (id) { d.dataset.at = id; detail(id); } }
+export function openLibrary(id) { list(); d.showModal(); d.scrollTop = 0; if (id) { d.dataset.at = id; tutorial(id) ? tdetail(id) : detail(id); } }

@@ -1,0 +1,6 @@
+# Voltagee
+
+> Werkbank für Schaltungen mit Arduino Uno und Steckbrett im Browser, mit echter Simulation. KI kann Schaltungen als JSON entwerfen und prüfen lassen.
+
+- [Anleitung für KI](https://nonuss.github.io/Voltagee/agent.md): Plansprache, Bauteile, Regeln, Prüfung
+- [Agentenmodus](https://nonuss.github.io/Voltagee/#/agent): Plan einfügen, prüfen und aufbauen

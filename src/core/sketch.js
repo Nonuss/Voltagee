@@ -143,6 +143,8 @@ function common(a, b) {
   return a === 'u16' || b === 'u16' ? 'u16' : 'i16';
 }
 
+export const BEFEHLE = { funktionen: Object.keys(FUNCS), klassen: Object.fromEntries(Object.entries(METHODS).map(([k, v]) => [k === 'str' ? 'String' : k === 'LCD' ? 'LiquidCrystal_I2C' : k, Object.keys(v)])) };
+
 export function compileSketch(src) {
   const { toks, libs } = tokenize(src);
   let p = 0, tmpN = 0, temps = [], statics = [], curRet = null, loopDepth = 0, switchDepth = 0;

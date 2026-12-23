@@ -7,6 +7,8 @@
     "dev": "vite --port 5230",
     "build": "vite build",
     "preview": "vite preview --port 5231",
+    "anleitung": "node werkzeug/anleitung.mjs",
+    "legen": "node werkzeug/legen.mjs",
     "test": "node --test \"test/*.test.js\""
   },
   "devDependencies": {

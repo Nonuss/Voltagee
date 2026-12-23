@@ -6,6 +6,7 @@
 <title>Voltagee: Stromkreise bauen und den Strom sehen</title>
 <meta name="description" content="Bau Schaltungen mit Arduino und Steckbrett im Browser, lass dir zeigen, was noch fehlt, und sieh zu, wie der Strom fließt.">
 <meta name="theme-color" content="#D5DDD9">
+<link rel="alternate" type="text/markdown" href="./agent.md" title="Anleitung für KI">
 <link rel="canonical" href="https://nonuss.github.io/Voltagee/">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./symbol-180.png">
@@ -17,7 +18,7 @@
 <meta property="og:image" content="https://nonuss.github.io/Voltagee/teilen.jpg">
 <meta property="og:locale" content="de_AT">
 <meta name="twitter:card" content="summary_large_image">
-<script>try{var v=location.hash;document.documentElement.dataset.view=v.indexOf('#/strom')===0?'strom':v.indexOf('#/nachschlagen')===0?'nachschlagen':'bauen'}catch(e){}</script>
+<script>try{var v=location.hash;document.documentElement.dataset.view=v.indexOf('#/strom')===0?'strom':v.indexOf('#/nachschlagen')===0?'nachschlagen':v.indexOf('#/agent')===0||v.indexOf('#plan=')===0?'agent':'bauen'}catch(e){}</script>
 <script type="module" src="/src/main.js"></script>
 </head>
 <body>
@@ -42,6 +43,7 @@
   <section class="drawer" aria-label="Code, serieller Monitor und Oszilloskop"></section>
 </main>
 <main class="book" id="nachschlagen" hidden></main>
+<main class="agent" id="agent" hidden></main>
 <nav class="dock" aria-label="Bereiche"></nav>
 <div class="toast" role="status" aria-live="polite" hidden></div>
 <dialog class="lib" aria-label="Projekte"></dialog>

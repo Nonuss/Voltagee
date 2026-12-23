@@ -2,6 +2,7 @@
 import { Sim } from '../core/sim.js';
 import { emptyCircuit, DEFAULT_CODE } from '../core/build.js';
 import { sanitize } from '../core/edit.js';
+import { richten } from '../advisor/richtung.js';
 
 const L = {};
 export const on = (ev, f) => { for (const e of ev.split(' ')) (L[e] ||= []).push(f); };
@@ -18,7 +19,8 @@ export function loadSaved() { try { const s = localStorage.getItem(KEY); if (!s)
 
 export function changed() {
   for (const id of app.sel) if (!app.c.parts.some((p) => p.id === id) && !app.c.wires.some((w) => w.id === id)) app.sel.delete(id);
-  app.sim.setCircuit(app.c); save(); emit('circuit');
+  const gedreht = richten(app.c); app.sim.setCircuit(app.c); save(); emit('circuit');
+  if (gedreht.length) emit('gedreht', gedreht);
 }
 // Leerer Code ist kein Fehler, dann läuft einfach ein leeres Programm
 const load = (code) => (code?.trim() ? app.sim.setCode(code) : (app.sim.setCode(DEFAULT_CODE), null));

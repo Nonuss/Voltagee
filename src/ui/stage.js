@@ -5,6 +5,7 @@ import { DEFS, EXTRA_DEFS, drawPart, wireSvg, updatePart, curveD } from '../part
 import { makePart } from '../core/build.js';
 import { byId, isWire, sockets, occupancy, ends, setEnd, shiftWithAll, settle, freeIn, addWire, clashes, bounds, turn, remove, duplicate, clipped } from '../core/edit.js';
 import { CATALOG, si, pinNames } from '../parts/catalog.js';
+import { umpolen } from '../advisor/richtung.js';
 import { netText, curText, dropText, wireText } from './werte.js';
 import { app, on, emit, commit, select, setProp, snapshot, changed, toast } from './app.js';
 
@@ -295,7 +296,7 @@ export function turnSel() {
   for (const id of app.sel) { const o = byId(app.c, id); if (!o || isWire(o)) continue; const was = clipped(app.c, o, sockets(app.c)); const from = ends(o).map((x) => [...x]); if (turn(o)) { ok = true; const to = ends(o); for (const [w, k] of was) { const q = ends(w)[k], i = from.findIndex((f) => key(...f) === key(...q)); if (i >= 0) setEnd(w, k, to[i]); } if (!settle(app.c, o)) { app.c = JSON.parse(b); render(); toast('Zum Drehen ist hier kein Platz.'); return; } } }
   if (ok) { app.undo.push(b); app.redo.length = 0; changed(); }
 }
-export function flipSel() { commit((c) => { for (const id of app.sel) { const o = byId(c, id); if (o?.ends) o.ends = [...o.ends].reverse(); } }); }
+export function flipSel() { commit((c) => { for (const id of app.sel) { const o = byId(c, id); if (o?.ends) umpolen(c, o); } }); }
 export function goTo(id) { const o = byId(app.c, id); if (!o) return; const c = isWire(o) ? [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2] : bodyCenter(o); const [sx, sy] = proj(...c); if (sx < 60 || sy < 60 || sx > view.w - 60 || sy > view.h - 60) animateTo({ x: view.x + view.w / 2 - sx, y: view.y + view.h / 2 - sy }); }
 
 export function initStage(r) {
