@@ -25,13 +25,14 @@ export const schnittstelle = {
 async function kopiere(text, ok) { try { await navigator.clipboard.writeText(text); } catch { const t = Object.assign(document.createElement('textarea'), { value: text }); document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); } toast(ok); }
 const $ = (s) => root.querySelector(s);
 const ZEICHEN = { fehler: 'warning-octagon', warnung: 'warning', hinweis: 'lightbulb' };
+const ort = (m, P) => { const t = String(m.wo).match(/^(proben|verbindungen)\[(\d+)\]$/); return !t ? m.wo : t[1] === 'proben' ? P[+t[2]]?.was || `Probe ${+t[2] + 1}` : `Verbindung ${+t[2] + 1}`; };
 function zeige() {
   const b = $('.aerg'); if (!erg) { b.innerHTML = ''; return; } const e = erg, gut = e.ok, P = e.proben || [];
   b.innerHTML = `<h2>${gut ? 'Der Plan funktioniert' : e.c ? 'Der Aufbau steht, aber es stimmt noch etwas nicht' : 'Der Plan lässt sich noch nicht aufbauen'}</h2>
   ${e.c ? `<div class="cp apic">${picture(e.c)}</div>` : ''}
   <div class="ia">${e.c ? `<button class="btn${gut ? ' pri' : ''}" data-g="lade">Auf die Werkbank legen</button><button class="btn" data-g="bau">Selbst nachbauen, mit Anleitung</button>` : ''}${gut ? '' : `<button class="btn pri" data-g="bericht">${icon('copy')}Meldungen für die KI kopieren</button>`}</div>
-  ${e.meldungen.length ? `<ul class="amel">${e.meldungen.map((m) => `<li class="${esc(m.art)}">${icon(ZEICHEN[m.art] || 'info')}<div>${m.wo ? `<strong>${esc(m.wo)}</strong>` : ''}<p>${esc(m.text)}</p>${m.hilfe ? `<p>${esc(m.hilfe)}</p>` : ''}</div></li>`).join('')}</ul>` : ''}
-  ${P.some((p) => p.was) ? `<h3>Ausprobiert</h3><ul class="amel">${P.filter((p) => p.was).map((p) => `<li class="${p.ok ? 'ja' : 'fehler'}">${icon(p.ok ? 'check' : 'x')}<div><p>${esc(p.was)}</p></div></li>`).join('')}</ul>` : ''}`;
+  ${e.meldungen.length ? `<ul class="amel">${e.meldungen.map((m) => `<li class="${esc(m.art)}">${icon(ZEICHEN[m.art] || 'info')}<div>${m.wo ? `<strong>${esc(ort(m, P))}</strong>` : ''}<p>${esc(m.text)}</p>${m.hilfe ? `<p>${esc(m.hilfe)}</p>` : ''}</div></li>`).join('')}</ul>` : ''}
+  ${P.some((p) => p.was && !p.offen) ? `<h3>Ausprobiert</h3><ul class="amel">${P.filter((p) => p.was && !p.offen).map((p) => `<li class="${p.ok ? 'ja' : 'fehler'}">${icon(p.ok ? 'check' : 'x')}<div><p>${esc(p.was)}</p></div></li>`).join('')}</ul>` : ''}`;
 }
 async function los(text) {
   const k = $('[data-g=los]'); if (!text.trim()) { $('#aplan').focus(); toast('Füge zuerst den Plan der KI ein.'); return; }

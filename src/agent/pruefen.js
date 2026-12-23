@@ -38,6 +38,7 @@ export function pruefe(plan, bau, opt = {}) {
   if (g.proben.every((p) => p.ok)) g.meldungen.push({ art: 'warnung', code: 'prellen', wo: 'code', text: `Mit echten Tastern klappt das nicht verlässlich (${nur.map((p) => p.was || `Probe ${p.probe}`).join(', ')}). Ein Taster schaltet beim Drücken und Loslassen einige Millisekunden lang mehrmals hin und her, das Programm zählt das als mehrere Drücke.`, hilfe: 'Entprell den Taster im Code: Nach jeder erkannten Änderung mindestens 20 Millisekunden warten, bevor du ihn wieder liest.' });
   return g.proben.every((p) => p.ok) ? g : e;
 }
+const PROBENFELDER = ['was', 'what', 'name', 'titel', 'setze', 'set', 'sende', 'send', 'warte', 'wait', 'erwarte', 'expect'];
 function durchlauf(plan, bau, { dauer = 6, takt = 0.02, beim, prellen } = {}) {
   const { c, namen } = bau, sim = new Sim(), S = new Schreiber(sim), gesehen = new Map(), meldungen = []; sim.setCircuit(c); const codeError = sim.setCode(c.code || DEFAULT_CODE), frist = performance.now() + 45000;
   let zeit = 0, naechster = 0; const lauf = (s) => { for (const ende = zeit + s; zeit < ende - 1e-9 && !sim.failed && performance.now() < frist;) { const dt = Math.min(takt, ende - zeit); sim.advance(dt, 4000); zeit += dt; S.nimm(); beim?.(sim); if (zeit >= naechster) { naechster = zeit + 0.25; rat(); } } };
@@ -47,6 +48,7 @@ function durchlauf(plan, bau, { dauer = 6, takt = 0.02, beim, prellen } = {}) {
 
   const proben = plan.proben.map((p, i) => {
     let geprellt = 0; const maengel = [], nenn = (n) => teilNamens(plan, n); if (!p || typeof p !== 'object') return { probe: i + 1, ok: false, text: ['Die Probe ist kein Objekt.'] }; let umbau = false;
+    for (const n of Object.keys(p)) if (!PROBENFELDER.includes(n)) maengel.push(`Das Feld ${rein(n)} gibt es in Proben nicht. Möglich sind setze, sende, warte und erwarte. Passiert etwas nacheinander, schreib dafür mehrere Proben.`);
     for (const [n, w] of Object.entries(p.setze ?? p.set ?? {})) {
       const t = nenn(n); if (!t) { maengel.push(`${rein(n)} gibt es nicht.`); continue; } const st = sim.st(t.o.id), ja = typeof w === 'string' ? EIN.includes(w.toLowerCase()) : !!w;
       if (t.type === 'button') { const z = typeof w === 'object' ? !!(w.gedrueckt ?? w.pressed) : ja; if (prellen && z !== !!st.pressed) PRELLEN[z ? 'an' : 'aus'].forEach((ms, i) => { st.pressed = i % 2 ? !z : z; sim.changed(); lauf(ms / 1000); geprellt += ms / 1000; }); st.pressed = z; sim.changed(); continue; } if (t.type === 'slide') { t.o.props.on = typeof w === 'object' ? !!w.on : w === 'rechts' || ja; umbau = true; continue; }
@@ -64,7 +66,7 @@ function durchlauf(plan, bau, { dauer = 6, takt = 0.02, beim, prellen } = {}) {
       const an = t.type === 'motor' ? Math.abs(st.w || 0) > 5 : t.type === 'relay' ? st.pos > 0.9 : t.type === 'piezo' ? sim.uno.pins.some((q) => q.tone && q.tone.end > sim.uno.us) : m.hi > 4e-4, wort = an ? (m.wechsel ? 'wechselt' : 'an') : 'aus';
       if (['blinkt', 'piept', 'wechselt'].includes(s)) { if (m.wechsel < 2) maengel.push(`${t.name} blinkt nicht, sondern ist ${wort}.`); } else if (EIN.includes(String(s)) ? !an : AUS.includes(String(s)) ? an : (maengel.push(`${rein(w0)} verstehe ich bei ${t.name} nicht.`), false)) maengel.push(`${t.name} ist ${wort}, erwartet war ${rein(w0)}.`);
     }
-    return { probe: i + 1, ok: !maengel.length, ...(typeof p.was === 'string' ? { was: rein(p.was) } : {}), ...(maengel.length ? { text: maengel } : {}) };
+    return { probe: i + 1, ok: !maengel.length, ...(typeof p.was === 'string' ? { was: rein(p.was) } : {}), ...(maengel.length || Object.keys(p.erwarte ?? p.expect ?? {}).length ? {} : { offen: true }), ...(maengel.length ? { text: maengel } : {}) };
   });
   meldungen.push(...gesehen.values()); if (sim.failed) meldungen.push({ art: 'fehler', code: 'rechnung', wo: '', text: 'Die Schaltung lässt sich so nicht berechnen.' }); if (performance.now() > frist) meldungen.push({ art: 'hinweis', code: 'zeit', wo: '', text: 'Die Prüfung wurde nach 45 Sekunden beendet, weil der Aufbau sehr rechenintensiv ist.' });
   for (const p of proben) if (!p.ok) meldungen.push({ art: 'fehler', code: 'probe', wo: `proben[${p.probe - 1}]`, text: p.text.join(' ') });

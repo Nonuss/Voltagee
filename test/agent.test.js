@@ -69,3 +69,7 @@ test('Prellende Taster: mit Wartezeit gut, ohne kommt eine Warnung', () => {
   assert.deepEqual(fehler(werte(schalter('delay(20);'))), []);
   const e = werte(schalter('')), m = e.meldungen.find((x) => x.code === 'prellen'); assert.ok(m, JSON.stringify(e.meldungen)); assert.match(m.text, /der erste Druck schaltet ein/); assert.equal(e.ok, false);
 });
+test('Erfundene Felder in Proben fallen auf, Proben ohne Erwartung gelten nicht als geprüft', () => {
+  const e = werte(plan1({ proben: [{ was: 'erst an, dann aus', setze2: { D1: 1 }, erwarte: { D1: 'an' } }] })); assert.equal(e.ok, false); assert.match(e.meldungen.find((m) => m.code === 'probe').text, /setze2/);
+  const o = werte(plan1({ proben: [{ was: 'nur warten', warte: 0.2 }] })); assert.equal(o.ok, true); assert.equal(o.proben[0].offen, true);
+});

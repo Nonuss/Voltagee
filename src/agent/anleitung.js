@@ -51,6 +51,7 @@ ${JSON.stringify(BEISPIEL, null, 2).replace(/\[\n\s+("[^"\n]+"),\n\s+("[^"\n]+")
 
 - \`setze\` und \`erwarte\` nennen Teile immer beim Namen, nie nach Typ oder Pin, zum Beispiel \`"setze": { "POTI1": 0.5, "US1": 40 }\`.
 - \`setze\`: Taster \`"gedrückt"\` oder \`"los"\`, Schalter \`"rechts"\` oder \`"links"\`, Potentiometer 0 bis 1, \`ldr\` in Lux, \`ntc\` und \`tmp36\` in °C, \`sonar\` in cm. Ein Taster bleibt gedrückt, bis du ihn loslässt. Er prellt dabei wie ein echter.
+- Jede Probe kennt nur \`was\`, \`setze\`, \`sende\`, \`warte\` und \`erwarte\`, jedes höchstens einmal. Zuerst wird gesetzt und gesendet, dann gewartet, dann geprüft. Passiert etwas nacheinander, etwa erst erwärmen und dann abkühlen, schreib dafür mehrere Proben.
 - \`sende\`: Text an den seriellen Monitor.
 - \`warte\`: Sekunden bis zur Prüfung, ohne Angabe 0.5, höchstens 20.
 - \`erwarte\`: \`"an"\`, \`"aus"\` oder \`"blinkt"\` für LED, Lampe, Summer, Piezo, Motor und Relais. Servo: Winkel \`90\` oder Bereich \`[80, 100]\`. LCD: ein Text, der darauf stehen muss. \`"seriell"\`: ein Text, der seit dem Start im Monitor aufgetaucht ist. Bei Zahlen mit Einheit wie \`250 cm\` sind 1 Prozent Abweichung erlaubt. \`"R1.2": [2.4, 2.6]\`: Spannung gegen GND in Volt.
