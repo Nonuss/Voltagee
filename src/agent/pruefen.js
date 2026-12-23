@@ -82,5 +82,5 @@ export function werte(roh, opt = {}) {
   return { ok: !meldungen.some((m) => m.art === 'fehler' || m.art === 'warnung'), stufe: 'fertig', titel: l.plan.titel, meldungen, proben: p.proben, messwerte: p.messwerte, lcd: p.lcd, seriell: p.seriell, sekunden: p.sekunden, lage: b.lage, kabel: b.kabel, c: frisch, steps: schritte(l.plan, b) };
 }
 // Was an die KI zurückgeht: ohne den Aufbau selbst und ohne Leeres
-export function bericht(e) { const { c, steps, ...r } = e; void c; void steps; for (const k of Object.keys(r)) if (r[k] === undefined || r[k] === '' || (Array.isArray(r[k]) && !r[k].length)) delete r[k]; if (!e.ok) { delete r.kabel; delete r.lage; } return r; }
+export function bericht(e) { const { c, steps, ...r } = e; void c; void steps; for (const k of Object.keys(r)) if (k !== 'meldungen' && (r[k] === undefined || r[k] === '' || (Array.isArray(r[k]) && !r[k].length))) delete r[k]; if (!e.ok) { delete r.kabel; delete r.lage; } return r; }
 void pinNames;

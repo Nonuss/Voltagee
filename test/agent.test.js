@@ -25,7 +25,7 @@ test('Jeder Anschluss jedes Bauteils hat einen Namen', () => {
 test('Anleitung für KI ist auf dem Stand des Katalogs', () => {
   assert.equal(readFileSync(new URL('../public/agent.md', import.meta.url), 'utf8'), anleitung(), 'Lass „npm run anleitung“ laufen.'); for (const t of TYPEN) assert.ok(anleitung().includes(`| ${t} | ${CATALOG[t].name}`), t); assert.doesNotMatch(anleitung(), /[–—]/);
 });
-test('Das Beispiel aus der Anleitung funktioniert', () => { const e = werte(BEISPIEL); assert.equal(e.ok, true); assert.ok(e.proben.every((p) => p.ok)); assert.ok(bericht(e).lage.LED1.plus); assert.equal(bericht(e).c, undefined); });
+test('Das Beispiel aus der Anleitung funktioniert', () => { const e = werte(BEISPIEL); assert.equal(e.ok, true); assert.ok(e.proben.every((p) => p.ok)); assert.ok(bericht(e).lage.LED1.plus); assert.deepEqual(bericht(e).meldungen, []); assert.equal(bericht(e).c, undefined); });
 test('Pläne im Codeblock und mit englischen Namen werden verstanden', () => {
   const e = werte('Gern!\n```json\n{"parts":{"L":{"type":"led","color":"red"},"R":{"type":"resistor","value":"220"}},"connections":[["9","R.1"],["R.2","L.anode"],["L.cathode","GND"]],"code":"void setup(){pinMode(9,OUTPUT);digitalWrite(9,HIGH);}\\nvoid loop(){}","tests":[{"expect":{"L":"on"}}]}\n```\nViel Spaß!'); assert.equal(e.ok, true, JSON.stringify(e.meldungen));
   for (const [s, v] of [['4k7', 4700], ['4,7k', 4700], ['100nF', 1e-7], ['220 Ω', 220], ['1M', 1e6]]) assert.ok(Math.abs(zahl(s) - v) < v * 1e-9, s);
