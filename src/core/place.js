@@ -6,8 +6,8 @@ import { sockets, occupancy, bounds, ends, isWire } from './edit.js';
 
 export function usedSites(c) { const s = sockets(c), u = new Set(); for (const o of [...c.parts, ...c.wires]) for (const e of ends(o)) { const h = s.get(key(...e)); if (h?.site) u.add(h.site); } return u; }
 // Zeile, in der ein festes Teil sitzen soll (lokales y des Bretts)
-const ROW = { ne555: 8, seg7: 7, button: 8, pot: 14, slide: 14, npn: 13, pnp: 13, mosfet: 13, tmp36: 13, rgb: 13, relay: 13, sonar: 13, lcd: 13 };
-const LIE = { resistor: 13, diode: 13, zener: 13, coil: 13, fuse: 13, led: 12, ldr: 12, ntc: 12, elko: 12, kerko: 12, buzzer: 13, piezo: 13 };
+const ROW = { ne555: 8, hc595: 8, l293d: 8, seg7: 7, button: 8, pot: 14, slide: 14, npn: 13, pnp: 13, mosfet: 13, tmp36: 13, rgb: 13, relay: 13, sonar: 13, lcd: 13 };
+const LIE = { resistor: 13, diode: 13, zener: 13, coil: 13, fuse: 13, reed: 13, led: 12, ldr: 12, ntc: 12, elko: 12, kerko: 12, buzzer: 13, piezo: 13 };
 export function autoPlace(c, type, props) {
   const boards = c.parts.filter((p) => p.type === 'board'), k = SHAPE[type].kind, add = (p) => { c.parts.push(p); return p; }, b = bounds(c);
   if (type === 'board') { if (b.empty) return add(makePart(type, 0, 0, props)); return add(makePart(type, Math.round(boards[0]?.x ?? 1), Math.ceil(b.y + b.h + 3), props)); }

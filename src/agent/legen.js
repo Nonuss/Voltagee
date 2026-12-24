@@ -9,15 +9,15 @@ import { sockets } from '../core/edit.js';
 import { key } from '../core/geom.js';
 
 // Platzbedarf der Gehäuse, bezogen auf den ersten Anschluss: [x1, y1, x2, y2]
-const KOERPER = { ne555: [-0.5, 0.3, 3.5, 2.7], seg7: [-0.8, -0.6, 4.8, 6.6], button: [-0.6, -0.1, 2.6, 3.1], pot: [-0.6, -3.8, 4.6, 0.2], slide: [-1.3, -1.3, 3.3, 0.45], npn: [-0.35, -3, 2.35, -0.5], pnp: [-0.35, -3, 2.35, -0.5], tmp36: [-0.35, -3, 2.35, -0.5], mosfet: [-1, -6.5, 3, -1.2], rgb: [0.4, -3.6, 2.6, -1.2], relay: [-1.2, -6.7, 5.2, -0.6], sonar: [-7.4, -6.9, 10.4, -0.3], lcd: [-14.4, -10.5, 17.4, -0.5], trafo: [0, -0.2, 6, 4.2] };
+const KOERPER = { ne555: [-0.5, 0.3, 3.5, 2.7], hc595: [-0.5, 0.3, 7.5, 2.7], l293d: [-0.5, 0.3, 7.5, 2.7], seg7: [-0.8, -0.6, 4.8, 6.6], button: [-0.6, -0.1, 2.6, 3.1], pot: [-0.6, -3.8, 4.6, 0.2], slide: [-1.3, -1.3, 3.3, 0.45], npn: [-0.35, -3, 2.35, -0.5], pnp: [-0.35, -3, 2.35, -0.5], tmp36: [-0.35, -3, 2.35, -0.5], mosfet: [-1, -6.5, 3, -1.2], rgb: [0.4, -3.6, 2.6, -1.2], relay: [-1.2, -6.7, 5.2, -0.6], sonar: [-7.4, -6.9, 10.4, -0.3], lcd: [-14.4, -10.5, 17.4, -0.5], trafo: [0, -0.2, 6, 4.2] };
 const STEHT = { led: [0.95, -3.7, -1.3], ldr: [0.9, -2.6, -0.9], ntc: [0.9, -2.6, -0.8], elko: [0.98, -4.6, -0.9], kerko: [0.8, -2.5, -0.9], buzzer: [1.6, -1.6, 1.6], piezo: [1.45, -1.45, 1.45] }; // halbe Breite, oben, unten
-const HALB = { fuse: 0.6, coil: 0.75 };
-const LAENGEN = { resistor: [4, 5, 6], diode: [4, 5, 6], zener: [4, 5, 6], coil: [4, 5, 6], fuse: [8], led: [1, 2], ldr: [1, 2], ntc: [1, 2], elko: [1, 2], kerko: [2, 3], buzzer: [3], piezo: [2, 3] };
-const ZEILEN = { ne555: [8], seg7: [7], button: [8], trafo: [7], lcd: [4], sonar: [4, 5], relay: [4, 5, 13], mosfet: [4, 5, 13, 12], pot: [14, 5, 13], slide: [14, 5, 13], npn: [13, 5, 12, 4], pnp: [13, 5, 12, 4], tmp36: [13, 5, 12, 4], rgb: [12, 5, 13, 4] };
+const HALB = { fuse: 0.6, coil: 0.75, reed: 0.45 }, LANG = { fuse: 2.7, reed: 2.3 };
+const LAENGEN = { resistor: [4, 5, 6], diode: [4, 5, 6], zener: [4, 5, 6], coil: [4, 5, 6], fuse: [8], reed: [6, 7], led: [1, 2], ldr: [1, 2], ntc: [1, 2], elko: [1, 2], kerko: [2, 3], buzzer: [3], piezo: [2, 3] };
+const ZEILEN = { ne555: [8], hc595: [8], l293d: [8], seg7: [7], button: [8], trafo: [7], lcd: [4], sonar: [4, 5], relay: [4, 5, 13], mosfet: [4, 5, 13, 12], pot: [14, 5, 13], slide: [14, 5, 13], npn: [13, 5, 12, 4], pnp: [13, 5, 12, 4], tmp36: [13, 5, 12, 4], rgb: [12, 5, 13, 4] };
 const REIHE = { 14: 0, 13: 0.15, 12: 0.3, 15: 0.5, 11: 0.7, 5: 0.35, 6: 0.5, 4: 0.6, 7: 0.7, 8: 0.9 };
-const GROSS = { lcd: 9, sonar: 8, relay: 7, seg7: 7, ne555: 6, trafo: 6, button: 5, pot: 5, slide: 4, mosfet: 4, npn: 4, pnp: 4, rgb: 4, tmp36: 4 };
+const GROSS = { lcd: 9, sonar: 8, relay: 7, seg7: 7, hc595: 9, l293d: 9, ne555: 6, trafo: 6, button: 5, pot: 5, slide: 4, mosfet: 4, npn: 4, pnp: 4, rgb: 4, tmp36: 4 };
 const FARBEN = ['gelb', 'gruen', 'blau', 'orange', 'weiss', 'violett', 'braun', 'grau'];
-export const QUELLEN = ['battery', 'lab', 'ac'];
+export const QUELLEN = ['battery', 'lab', 'ac', 'solar'];
 
 const hk = (x, y) => Math.round(x) * 100 + Math.round(y);
 const streifen = (x, y) => (y === 0 ? '-o' : y === 1 ? '+o' : y === 18 ? '-u' : y === 19 ? '+u' : `${y < 10 ? 't' : 'b'}${x + 1}`);
@@ -42,14 +42,14 @@ class Leger {
   rechteck(t, pts) {
     const T = t.type, [x, y] = pts[0]; if (KOERPER[T]) { const r = KOERPER[T]; return [x + r[0], y + r[1], x + r[2], y + r[3]]; }
     const [a, b] = pts, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; if (STEHT[T]) { const [w, o, u] = STEHT[T]; return [mx - w, my + o, mx + w, my + u]; }
-    const w = HALB[T] || 0.45, L = T === 'fuse' ? 2.7 : 1.5; return a[0] === b[0] ? [mx - w, my - L, mx + w, my + L] : [mx - L, my - w, mx + L, my + w];
+    const w = HALB[T] || 0.45, L = LANG[T] || 1.5; return a[0] === b[0] ? [mx - w, my - L, mx + w, my + L] : [mx - L, my - w, mx + L, my + w];
   }
   *plaetze(t) {
     const T = t.type;
     if (kindOf(T) === 'fixed') { for (const y of ZEILEN[T]) for (let x = 0; x < this.cols; x++) yield { pts: SHAPE[T].pins.map(([a, b]) => [x + a, y + b]), x, y, k: (REIHE[y] || 0) * 0.6 }; return; }
     const steht = !!STEHT[T], ys = steht ? [13, 12, 14, 5, 4] : [14, 13, 12, 15, 5, 6, 4];
     for (const y of ys) for (const L of LAENGEN[T]) for (let x = 0; x + L < this.cols; x++) { const k = REIHE[y] * (steht && y < 14 ? 0.5 : 1) + 0.12 * (L - LAENGEN[T][0]); yield { pts: [[x, y], [x + L, y]], k }; yield { pts: [[x + L, y], [x, y]], k }; }
-    if (!steht && T !== 'fuse') for (let x = 0; x < this.cols; x++) for (const [a, b] of [[7, 11], [14, 18], [15, 19], [4, 0], [5, 1]]) { if (T === 'coil' && a !== 7) continue; yield { pts: [[x, a], [x, b]], k: 0.35 }; yield { pts: [[x, b], [x, a]], k: 0.35 }; }
+    if (!steht && !LANG[T]) for (let x = 0; x < this.cols; x++) for (const [a, b] of [[7, 11], [14, 18], [15, 19], [4, 0], [5, 1]]) { if (T === 'coil' && a !== 7) continue; yield { pts: [[x, a], [x, b]], k: 0.35 }; yield { pts: [[x, b], [x, a]], k: 0.35 }; }
   }
   bewerte(t, p) {
     const neu = new Map(), bel = new Set(); let k = p.k;

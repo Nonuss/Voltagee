@@ -146,6 +146,17 @@ export class Uno {
     const ref = this.vref();
     const u = this.sense(n), x = Math.max(0, Math.min(1023, Math.floor((u / ref) * 1024))); this.sag([`Pin ${pinLabel(n)} gemessen`, `${x}, das sind ${Math.max(0, u).toFixed(2).replace('.', ',')} V`]); return x;
   }
+  // Wie in der Arduino-Bibliothek: je Bit Daten anlegen, Takt hoch, Takt tief
+  *shiftOut(d, c, o, v) {
+    const s = this.schritt; this.schritt = false; v &= 255;
+    for (let i = 0; i < 8; i++) { yield* this.digitalWrite(d, o ? (v >> (7 - i)) & 1 : (v >> i) & 1); yield* this.digitalWrite(c, 1); yield* this.digitalWrite(c, 0); }
+    this.schritt = s; this.sag(['Hinausgeschoben', `${v.toString(2).padStart(8, '0')}, das ist ${v}`]);
+  }
+  *shiftIn(d, c, o) {
+    const s = this.schritt; this.schritt = false; let v = 0;
+    for (let i = 0; i < 8; i++) { yield* this.digitalWrite(c, 1); const b = yield* this.digitalRead(d); v |= b << (o ? 7 - i : i); yield* this.digitalWrite(c, 0); yield* this._sync(3.5); }
+    this.schritt = s; this.sag(['Hereingeschoben', String(v)]); return v;
+  }
   *delay(ms) { this.sag(['Gewartet', ms >= 1000 ? `${String(ms / 1000).replace('.', ',')} s` : `${ms} ms`]); this.us += ms * 1000; yield; }
   *delayMicroseconds(u) { this.us += u; yield; }
   millis() { const m = Math.floor((this.us - this.pause) / 1000) >>> 0; this.sag(['millis()', `${m}`]); return m; }

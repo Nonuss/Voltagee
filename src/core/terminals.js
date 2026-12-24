@@ -3,6 +3,7 @@ import { rotate, bez } from './geom.js';
 import { UNO_PINS, UNO_IDX } from './elements.js';
 
 const row = (n, d = 1) => Array.from({ length: n }, (_, i) => [i * d, 0]);
+const DIP16 = [...Array.from({ length: 8 }, (_, i) => [i, 3]), ...Array.from({ length: 8 }, (_, i) => [7 - i, 0])]; // Pin 1 links unten, gezählt gegen den Uhrzeigersinn
 // fixed: Anschlüsse relativ zu x,y. ends: zwei freie Beine. leads: Körper mit Kabeln
 export const SHAPE = {
   uno: { kind: 'fixed', pins: UNO_PINS.map((p) => [p[1], p[2]]), links: [[UNO_IDX.GND, UNO_IDX.GND2], [UNO_IDX.GND, UNO_IDX.GND3], [UNO_IDX['5V'], UNO_IDX.IOREF], [UNO_IDX.A4, UNO_IDX.SDA], [UNO_IDX.A5, UNO_IDX.SCL]], norot: true },
@@ -12,7 +13,7 @@ export const SHAPE = {
   led: { kind: 'ends', def: [[0, 0], [1, 0]] },
   diode: { kind: 'ends', def: [[0, 0], [4, 0]] }, zener: { kind: 'ends', def: [[0, 0], [4, 0]] },
   elko: { kind: 'ends', def: [[0, 0], [1, 0]] }, kerko: { kind: 'ends', def: [[0, 0], [2, 0]] },
-  coil: { kind: 'ends', def: [[0, 0], [4, 0]] }, fuse: { kind: 'ends', def: [[0, 0], [8, 0]] },
+  coil: { kind: 'ends', def: [[0, 0], [4, 0]] }, reed: { kind: 'ends', def: [[0, 0], [6, 0]] }, fuse: { kind: 'ends', def: [[0, 0], [8, 0]] },
   buzzer: { kind: 'ends', def: [[0, 0], [3, 0]] }, piezo: { kind: 'ends', def: [[0, 0], [2, 0]] },
   rgb: { kind: 'fixed', pins: row(4) },
   pot: { kind: 'fixed', pins: row(3, 2) },
@@ -20,6 +21,8 @@ export const SHAPE = {
   slide: { kind: 'fixed', pins: row(3) },
   npn: { kind: 'fixed', pins: row(3) }, pnp: { kind: 'fixed', pins: row(3) }, mosfet: { kind: 'fixed', pins: row(3) }, tmp36: { kind: 'fixed', pins: row(3) },
   ne555: { kind: 'fixed', pins: [[0, 3], [1, 3], [2, 3], [3, 3], [3, 0], [2, 0], [1, 0], [0, 0]] },
+  hc595: { kind: 'fixed', pins: DIP16 },
+  l293d: { kind: 'fixed', pins: DIP16, links: [[3, 4], [3, 11], [3, 12]] },
   seg7: { kind: 'fixed', pins: [[0, 6], [1, 6], [2, 6], [3, 6], [4, 6], [0, 0], [1, 0], [2, 0], [3, 0], [4, 0]], links: [[2, 7]] },
   relay: { kind: 'fixed', pins: row(5) },
   sonar: { kind: 'fixed', pins: row(4) }, lcd: { kind: 'fixed', pins: row(4) },
@@ -31,6 +34,9 @@ export const SHAPE = {
   motor: { kind: 'leads', size: [9, 9], anchors: [[-1, 3.9], [1, 3.9]], dir: [0, 1], def: [[-1, 7], [1, 7]] },
   lamp: { kind: 'leads', size: [4.4, 7], anchors: [[-1, 3.2], [1, 3.2]], dir: [0, 1], def: [[-1, 6], [1, 6]] },
   servo: { kind: 'leads', size: [10, 9], anchors: [[-0.6, 4.3], [0, 4.3], [0.6, 4.3]], dir: [0, 1], def: [[-1, 8], [0, 8], [1, 8]] },
+  pir: { kind: 'leads', size: [13, 10], anchors: [[-2.6, 4.8], [0, 4.8], [2.6, 4.8]], dir: [0, 1], def: [[-1, 8], [0, 8], [1, 8]] },
+  joystick: { kind: 'leads', size: [11, 13], anchors: [[-3.6, 6.2], [-1.8, 6.2], [0, 6.2], [1.8, 6.2], [3.6, 6.2]], dir: [0, 1], def: [[-2, 10], [-1, 10], [0, 10], [1, 10], [2, 10]] },
+  solar: { kind: 'leads', size: [18, 12], anchors: [[-1, 5.8], [1, 5.8]], dir: [0, 1], def: [[-1, 9], [1, 9]] },
   meter: { kind: 'leads', size: [8, 14], anchors: [[-1.6, 6], [1.6, 6]], dir: [0, 1], def: [[-2, 10], [2, 10]] },
 };
 export const kindOf = (type) => SHAPE[type].kind;

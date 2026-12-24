@@ -19,14 +19,14 @@ const CONSTS = {
   HIGH: ['1', 'i16'], LOW: ['0', 'i16'], INPUT: ['0', 'i16'], OUTPUT: ['1', 'i16'], INPUT_PULLUP: ['2', 'i16'],
   LED_BUILTIN: ['13', 'i16'], A0: ['14', 'i16'], A1: ['15', 'i16'], A2: ['16', 'i16'], A3: ['17', 'i16'], A4: ['18', 'i16'], A5: ['19', 'i16'],
   PI: ['3.1415927410125732', 'f'], TWO_PI: ['6.2831854820251465', 'f'], HALF_PI: ['1.5707963705062866', 'f'],
-  DEC: ['10', 'i16'], HEX: ['16', 'i16'], BIN: ['2', 'i16'], OCT: ['8', 'i16'],
+  LSBFIRST: ['0', 'i16'], MSBFIRST: ['1', 'i16'], DEC: ['10', 'i16'], HEX: ['16', 'i16'], BIN: ['2', 'i16'], OCT: ['8', 'i16'],
 };
 
 // Name: [Rückgabetyp, Argumentzahlen, blockiert?]
 const FUNCS = {
   pinMode: ['void', [2], 1], digitalWrite: ['void', [2], 1], digitalRead: ['i16', [1], 1],
   analogRead: ['i16', [1], 1], analogWrite: ['void', [2], 1], delay: ['void', [1], 1], delayMicroseconds: ['void', [1], 1],
-  tone: ['void', [2, 3], 1], noTone: ['void', [1], 1], pulseIn: ['u32', [2, 3], 1],
+  tone: ['void', [2, 3], 1], noTone: ['void', [1], 1], pulseIn: ['u32', [2, 3], 1], shiftOut: ['void', [4], 1], shiftIn: ['u8', [3], 1],
   millis: ['u32', [0]], micros: ['u32', [0]], random: ['i32', [1, 2]], randomSeed: ['void', [1]],
   map: ['i32', [5]], pow: ['f', [2]], sqrt: ['f', [1]], sin: ['f', [1]], cos: ['f', [1]], tan: ['f', [1]],
   exp: ['f', [1]], log: ['f', [1]], log10: ['f', [1]], floor: ['f', [1]], ceil: ['f', [1]], fabs: ['f', [1]],

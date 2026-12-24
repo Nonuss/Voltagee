@@ -2,22 +2,25 @@
 import { key, dist } from '../core/geom.js';
 import { buildNetlist } from '../core/netlist.js';
 import { SHAPE, terminals, kindOf } from '../core/terminals.js';
-import { UNO_PINS } from '../core/elements.js';
+import { UNO_PINS, HC595, L293 } from '../core/elements.js';
 import { makePart } from '../core/build.js';
 import { sockets, occupancy, freeIn, setEnd, addWire, byId, isWire, ends } from '../core/edit.js';
 import { autoPlace, usedSites } from '../core/place.js';
 import { nextR } from '../parts/catalog.js';
 
-export const PASS = { resistor: [[0, 1]], ldr: [[0, 1]], ntc: [[0, 1]], led: [[0, 1]], diode: [[0, 1]], zener: [[0, 1]], coil: [[0, 1]], fuse: [[0, 1]], motor: [[0, 1]], lamp: [[0, 1]], button: [[0, 1]], slide: [[0, 1], [1, 2]], pot: [[0, 1], [1, 2]], meter: [[0, 1]], npn: [[0, 2]], pnp: [[0, 2]], mosfet: [[1, 2]], relay: [[0, 1], [2, 3], [2, 4]], buzzer: [[0, 1]], piezo: [[0, 1]], rgb: [[0, 1], [2, 1], [3, 1]], seg7: [[0, 2], [1, 2], [3, 2], [4, 2], [5, 2], [6, 2], [8, 2], [9, 2]], elko: [], kerko: [], trafo: [[0, 1], [2, 3]] };
-export const LIMIT = new Set(['resistor', 'ldr', 'ntc', 'pot', 'coil', 'motor', 'lamp', 'piezo', 'buzzer']);
+export const PASS = { resistor: [[0, 1]], ldr: [[0, 1]], ntc: [[0, 1]], led: [[0, 1]], diode: [[0, 1]], zener: [[0, 1]], coil: [[0, 1]], fuse: [[0, 1]], motor: [[0, 1]], lamp: [[0, 1]], button: [[0, 1]], slide: [[0, 1], [1, 2]], pot: [[0, 1], [1, 2]], meter: [[0, 1]], npn: [[0, 2]], pnp: [[0, 2]], mosfet: [[1, 2]], relay: [[0, 1], [2, 3], [2, 4]], buzzer: [[0, 1]], piezo: [[0, 1]], rgb: [[0, 1], [2, 1], [3, 1]], seg7: [[0, 2], [1, 2], [3, 2], [4, 2], [5, 2], [6, 2], [8, 2], [9, 2]], reed: [[0, 1]], joystick: [[0, 2], [1, 2], [0, 3], [1, 3]], elko: [], kerko: [], trafo: [[0, 1], [2, 3]] };
+export const LIMIT = new Set(['resistor', 'ldr', 'ntc', 'pot', 'coil', 'motor', 'lamp', 'piezo', 'buzzer', 'joystick']);
 
+export const AUS = { hc595: [...HC595.q, HC595.weiter], l293d: L293.k.map((x) => x[1]) }; // Ausgänge, die nach Plus und nach GND schalten
+export const volt = (p) => (p?.type === 'solar' ? 7.2 : p?.props.v); // Solarmodul: Leerlaufspannung in voller Sonne
 export class Kit {
   constructor(c) { this.c = c; }
   get nl() { const s = this.c.parts.length + '|' + this.c.wires.length + '|' + (this._v || 0); if (this._s !== s) { this._s = s; this._nl = buildNetlist(this.c); } return this._nl; }
   dirty() { this._v = (this._v || 0) + 1; }
   of(type) { return this.c.parts.filter((p) => p.type === type); }
   get uno() { return this.of('uno')[0]; }
-  get source() { return this.c.parts.find((p) => ['battery', 'lab'].includes(p.type)); }
+  get source() { return this.c.parts.find((p) => ['battery', 'lab'].includes(p.type)) || this.of('solar')[0]; }
+  get sourceV() { return volt(this.source); }
   ct(p, k) { return this.nl.partCt.get(p.id)[k]; }
   net(p, k) { return this.ct(p, k).net; }
   pinNet(name) { const u = this.uno; if (!u) return -1; return this.net(u, UNO_PINS.findIndex((q) => q[0] === name)); }
@@ -25,8 +28,8 @@ export class Kit {
   roles() {
     const src = new Set(), gnd = new Set(), pins = new Map(), u = this.uno;
     if (u) UNO_PINS.forEach(([n], k) => { const t = this.net(u, k); if (/^GND/.test(n)) gnd.add(t); else if (/^(5V|3\.3V|VIN|IOREF)$/.test(n)) src.add(t); else if (/^[DA]\d+$/.test(n)) { src.add(t); if (!pins.has(t)) pins.set(t, n); } });
-    for (const p of this.c.parts) if (['battery', 'lab', 'ac'].includes(p.type)) { src.add(this.net(p, 0)); gnd.add(this.net(p, 1)); }
-    for (const p of this.c.parts) { if (p.type === 'ne555') { src.add(this.net(p, 2)); gnd.add(this.net(p, 2)); } if (p.type === 'trafo') { src.add(this.net(p, 2)); gnd.add(this.net(p, 3)); } }
+    for (const p of this.c.parts) if (['battery', 'lab', 'ac', 'solar'].includes(p.type)) { src.add(this.net(p, 0)); gnd.add(this.net(p, 1)); }
+    for (const p of this.c.parts) { if (p.type === 'ne555') { src.add(this.net(p, 2)); gnd.add(this.net(p, 2)); } for (const t of AUS[p.type] || []) { src.add(this.net(p, t)); gnd.add(this.net(p, t)); } if (p.type === 'pir') src.add(this.net(p, 1)); if (p.type === 'trafo') { src.add(this.net(p, 2)); gnd.add(this.net(p, 3)); } }
     return { src, gnd, pins };
   }
   partsAt(net) { return net < 0 ? [] : this.nl.nets[net].contacts.filter((x) => x.part).map((x) => ({ p: byId(this.c, x.part), k: x.term })); }

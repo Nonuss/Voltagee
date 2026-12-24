@@ -27,7 +27,7 @@ export class Sim {
     for (const p of c.parts) {
       if (p.type === 'board') continue;
       const cts = nl.partCt.get(p.id), nodes = cts.map((x) => x.net);
-      const env = {};
+      const env = { lose: cts.map((x) => nl.nets[x.net].contacts.every((o) => !o.part || o.part === p.id)) };
       if (p.type === 'uno') {
         if (this.unoEl) continue; // nur ein Uno je Aufbau
         env.uno = this.uno;
@@ -59,7 +59,7 @@ export class Sim {
     const ref = new Map(); // Wurzel -> Netz
     const prio = [];
     if (this.unoEl) prio.push(this.unoEl.n[UNO_IDX.GND]);
-    for (const t of ['battery', 'lab', 'ac']) for (const e of this.els) if (e.part.type === t) prio.push(e.n[1]);
+    for (const t of ['battery', 'lab', 'ac', 'solar']) for (const e of this.els) if (e.part.type === t) prio.push(e.n[1]);
     for (const e of this.els) for (const g of e.groups) for (const k of g) if (e.n[k] >= 0) prio.push(e.n[k]);
     for (const n of prio) { const r = f(n); if (!ref.has(r)) ref.set(r, n); }
     this.root = par.map((_, i) => f(i)); this.refNet = ref;

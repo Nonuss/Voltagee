@@ -50,7 +50,7 @@ ${JSON.stringify(BEISPIEL, null, 2).replace(/\[\n\s+("[^"\n]+"),\n\s+("[^"\n]+")
 ## Proben
 
 - \`setze\` und \`erwarte\` nennen Teile immer beim Namen, nie nach Typ oder Pin, zum Beispiel \`"setze": { "POTI1": 0.5, "US1": 40 }\`.
-- \`setze\`: Taster \`"gedrückt"\` oder \`"los"\`, Schalter \`"rechts"\` oder \`"links"\`, Potentiometer 0 bis 1, \`ldr\` in Lux, \`ntc\` und \`tmp36\` in °C, \`sonar\` in cm. Ein Taster bleibt gedrückt, bis du ihn loslässt. Er prellt dabei wie ein echter.
+- \`setze\`: Taster \`"gedrückt"\` oder \`"los"\`, Schalter \`"rechts"\` oder \`"links"\`, Potentiometer 0 bis 1, \`ldr\` in Lux, \`ntc\` und \`tmp36\` in °C, \`sonar\` in cm, \`solar\` in Watt je Quadratmeter, \`reed\` und \`pir\` \`true\` oder \`false\` (Magnet da, jemand bewegt sich), Joystick \`"links"\`, \`"rechts"\`, \`"oben"\`, \`"unten"\`, \`"mitte"\`, \`"gedrückt"\` oder genau \`{ "x": 0.5, "y": 0 }\` von -1 bis 1. Ein Taster bleibt gedrückt, bis du ihn loslässt. Er prellt dabei wie ein echter.
 - Jede Probe kennt nur \`was\`, \`setze\`, \`sende\`, \`warte\` und \`erwarte\`, jedes höchstens einmal. Zuerst wird gesetzt und gesendet, dann gewartet, dann geprüft. Passiert etwas nacheinander, etwa erst erwärmen und dann abkühlen, schreib dafür mehrere Proben.
 - \`sende\`: Text an den seriellen Monitor.
 - \`warte\`: Sekunden bis zur Prüfung, ohne Angabe 0.5, höchstens 20.
@@ -73,6 +73,10 @@ Beim NPN PN2222A und BC547 heißen die Anschlüsse immer c, b und e, Voltagee ke
 - Potentiometer: \`rechts\` an 5V, \`links\` an GND, \`mitte\` an den analogen Pin. So steigt der Wert beim Aufdrehen, und 1 ist ganz aufgedreht.
 - LDR und NTC bilden mit 10 kΩ einen Spannungsteiler an einem analogen Pin.
 - \`analogWrite\` geht nur an 3, 5, 6, 9, 10, 11. Solange \`tone()\` läuft, sind 3 und 11 dafür tabu, mit \`Servo.h\` 9 und 10.
+- Schieberegister \`hc595\`: \`vcc\` und \`loeschen\` an 5V, \`gnd\` und \`oe\` an GND, \`daten\`, \`takt\` und \`uebernahme\` an je einen Pin. \`shiftOut(DATEN, TAKT, MSBFIRST, wert)\` legt Bit 0 an \`qa\` und Bit 7 an \`qh\`, sichtbar wird es, wenn \`uebernahme\` von LOW auf HIGH geht. Alle Ausgänge zusammen höchstens 70 mA: 470 Ω je LED, bei Grün, Blau und Weiß 330 Ω. Für mehr Ausgänge \`weiter\` an \`daten\` des nächsten Chips.
+- Motor in beide Richtungen: \`l293d\` mit \`vcc\` und \`vmotor\` an 5V und \`gnd\` an GND, Motor zwischen \`aus1\` und \`aus2\`. \`ein1\` und \`ein2\` bestimmen die Richtung, \`en12\` an einem PWM-Pin die Drehzahl. Die Freilaufdioden sind eingebaut. Rund 1,5 V bleiben im Chip.
+- \`pir\` liefert 3,3 V, solange sich jemand bewegt und danach noch so viele Sekunden wie \`zeit\`. \`reed\` zwischen Pin und GND mit \`INPUT_PULLUP\`, mit Magnet liest man LOW. Der Joystick braucht \`gnd\`, \`vcc\`, \`x\` und \`y\` an analogen Pins, \`taste\` mit \`INPUT_PULLUP\`. Links und oben sind 0, die Mitte liegt nur ungefähr bei 512.
+- Ein Solarmodul \`solar\` liefert höchstens 183 mA und ist nur für Aufbauten ohne Arduino gedacht.
 - Das LCD hängt an A4 (\`sda\`) und A5 (\`scl\`). Dann sind diese beiden Pins vergeben. Adresse 0x27, 16 Zeichen, 2 Zeilen. Starten mit \`lcd.init()\` und \`lcd.backlight()\`, das dauert eine gute Sekunde.
 - Lass D0 und D1 frei, sie gehören dem seriellen Monitor.
 - Der Aufbau muss auf ein Steckbrett mit 63 Spalten passen. Bis etwa 35 Teile geht das gut.

@@ -49,7 +49,7 @@ function bar() {
 export function thumb(type, size = 46) {
   const p = makePart(type, 0, 0), b = type === 'board' ? { x: -1.4, y: -1.4, w: 31.8, h: 21.8 } : type === 'uno' ? { x: -2.6, y: -0.4, w: 30, h: 22 } : bounds({ parts: [p], wires: [] }); let { x, y, w, h } = b;
   if (['led', 'ldr', 'ntc', 'kerko'].includes(type)) { y -= 3.4; h += 3.6; x -= 0.6; w += 1.2; } if (type === 'elko') { y -= 5; h += 5; x -= 0.6; w += 1.2; } if (['npn', 'pnp', 'tmp36'].includes(type)) { y -= 2.8; h += 2.6; } if (type === 'rgb') { y -= 3.6; h += 3.6; } if (type === 'pot') { x -= 1.2; w += 2.4; y -= 4; h += 3.6; } if (type === 'button') { x -= 0.4; w += 0.8; } if (type === 'slide') { x -= 1.4; w += 2.8; y -= 1; h += 1; } if (['buzzer', 'piezo'].includes(type)) { y -= 1.4; h += 2.8; } if (type === 'seg7') { x -= 0.4; w += 0.8; } if (type === 'motor') { y -= 1; h += 1; x -= 0.4; w += 0.8; }
-  if (type === 'battery') { x = p.x - 3.4; y = -6.4; w = 12; h = 12.4; }
+  if (type === 'reed') { y -= 2.2; h += 2.2; } if (type === 'battery') { x = p.x - 3.4; y = -6.4; w = 12; h = 12.4; }
   const m = Math.max(w, h) * 0.04; return `<svg viewBox="${(x - m) * U} ${(y - m) * U} ${(w + 2 * m) * U} ${(h + 2 * m) * U}" width="${size}" height="${size}" aria-hidden="true">${drawPart(p)}</svg>`;
 }
 export function initShelf() {

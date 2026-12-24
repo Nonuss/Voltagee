@@ -56,9 +56,10 @@ export function lage(sim) {
   }
   const T = sim.els.filter((e) => e.part.type !== 'uno' && e.part.type !== 'meter'); if (!T.length) return '';
   if (flip || T.some((e) => [...e.q.m].some((x, k) => Math.max(Math.abs(x), e.q.alt[k] ? e.q.r[k] : 0, Math.abs(e.mean[k])) > 2e-6))) return '';
-  if (!T.some((e) => ['battery', 'lab', 'ac'].includes(e.part.type)) && !u?.on) return u ? 'Der Arduino hat keinen Strom. Steck sein USB-Kabel ein.' : 'Hier fehlt eine Stromquelle. Ohne sie bewegt sich nichts.';
+  if (!T.some((e) => ['battery', 'lab', 'ac', 'solar'].includes(e.part.type)) && !u?.on) return u ? 'Der Arduino hat keinen Strom. Steck sein USB-Kabel ein.' : 'Hier fehlt eine Stromquelle. Ohne sie bewegt sich nichts.';
   const has = (t) => T.find((e) => e.part.type === t);
   const led = T.find((e) => e.part.type === 'led' && e.q.U < -0.5); if (led) return 'Es fließt kein Strom. Die LED steckt falsch herum und sperrt.';
+  if (T.some((e) => e.part.type === 'reed' && !e.part.props.magnet)) return 'Es fließt kein Strom, weil der Reedkontakt offen ist. Halte einen Magneten an ihn.';
   if (has('button')) return 'Es fließt kein Strom, solange der Taster offen ist. Halte ihn gedrückt.';
   if (T.some((e) => ['elko', 'kerko'].includes(e.part.type) && Math.abs(e.q.U) > 0.1)) return 'Der Kondensator ist geladen. Gleichstrom kommt nicht durch ihn hindurch, deshalb steht der Strom jetzt still.';
   return u ? 'Gerade fließt kein Strom durch deine Teile. Entweder ist der Kreis offen oder die Ausgänge stehen auf 0 V.' : 'Es fließt kein Strom, der Kreis ist offen. Die Ladungen brauchen einen geschlossenen Weg zurück zur Quelle.';

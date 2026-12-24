@@ -1,12 +1,12 @@
 // Fertige Verdrahtungen je Bauteil
 import { Kit, ledR } from './kit.js';
-import { LED } from '../core/elements.js';
+import { LED, HC595, L293 } from '../core/elements.js';
 import { makePart } from '../core/build.js';
 import { ends, setEnd } from '../core/edit.js';
 import { key } from '../core/geom.js';
 import { devices, writeProgram, isPwm } from './program.js';
 
-const Vsrc = (k) => (k.uno ? 5 : k.source?.props.v ?? 9);
+const Vsrc = (k) => (k.uno ? 5 : k.sourceV ?? 9);
 // Vorwiderstand: einen lose herumliegenden Widerstand nehmen, sonst einen neuen
 function resistor(k, ct, r) {
   const old = k.of('resistor').find((p) => k.loose(p, 0) && k.loose(p, 1)); if (old) { k.c.parts.splice(k.c.parts.indexOf(old), 1); k.dirty(); }
@@ -20,8 +20,11 @@ const toPin = (k, p, t, pin) => k.loose(p, t) && (p.ends && k.ct(p, t) && !k.sea
 export const NEEDS = {
   led: [0, 1], buzzer: [0, 1], piezo: [0, 1], motor: [0, 1], lamp: [0, 1], resistor: [0, 1], coil: [0, 1], fuse: [0, 1], diode: [0, 1], zener: [0, 1], elko: [0, 1], kerko: [0, 1], ldr: [0, 1], ntc: [0, 1], button: [0, 1], slide: [1], pot: [0, 1, 2],
   tmp36: [0, 1, 2], sonar: [0, 1, 2, 3], lcd: [0, 1, 2, 3], servo: [0, 1, 2], rgb: [1], seg7: [2], relay: [0, 1], npn: [0, 1, 2], pnp: [0, 1, 2], mosfet: [0, 1, 2], ne555: [0, 1, 3, 5, 7], trafo: [0, 1], meter: [0, 1],
+  reed: [0, 1], pir: [0, 1, 2], joystick: [0, 1], hc595: [HC595.vcc, HC595.gnd, HC595.ser, HC595.takt, HC595.uebernahme, HC595.clr, HC595.oe], l293d: [L293.vcc, L293.vm, L293.gnd],
 };
-export const can = (k, p) => !!recipe[p.type] && (!!k.uno || (!!k.source && ['led', 'motor', 'lamp', 'buzzer', 'elko', 'kerko', 'pot', 'resistor', 'coil', 'fuse', 'relay', 'ne555'].includes(p.type)));
+// Beim Motortreiber zählen nur die Hälften, an denen etwas hängt
+export const needsOf = (k, p) => (p.type === 'l293d' ? [...NEEDS.l293d, ...new Set(L293.k.filter(([, y]) => !k.loose(p, y)).flatMap(([a, , e]) => [a, e]))] : p.type === 'joystick' && [2, 3, 4].every((t) => k.loose(p, t)) ? [0, 1, 2, 3, 4] : NEEDS[p.type]);
+export const can = (k, p) => !!recipe[p.type] && (!!k.uno || (!!k.source && ['led', 'motor', 'lamp', 'buzzer', 'elko', 'kerko', 'pot', 'resistor', 'coil', 'fuse', 'relay', 'ne555', 'reed'].includes(p.type)));
 
 function driver(k, p) { // Last über einen MOSFET schalten, samt Freilaufdiode
   const pin0 = devices(k)[p.type]?.[0]?.pin; k.c.wires = k.c.wires.filter((w) => { const u = k.uno; const on = [w.a, w.b].some((e) => /^[DA]\d/.test(pinName(k, e) || '')), at = [w.a, w.b].some((e) => { const n = k.nl.netAt(...e); return n === k.net(p, 0) || n === k.net(p, 1); }); return !(u && on && at); }); k.dirty();
@@ -66,6 +69,18 @@ export const recipe = {
   elko(k, p) { k.seat(p); toPlus(k, p, 0); toGnd(k, p, 1); }, kerko(k, p) { k.seat(p); toPlus(k, p, 0); toGnd(k, p, 1); },
   resistor(k, p) { k.seat(p); closeLeg(k, p); }, coil(k, p) { k.seat(p); closeLeg(k, p); }, fuse(k, p) { k.seat(p); closeLeg(k, p); }, diode(k, p) { k.seat(p); closeLeg(k, p); }, zener(k, p) { k.seat(p); closeLeg(k, p); },
   npn(k, p) { transistor(k, p, p.props.model === 'PN2222A' ? [2, 1, 0] : [0, 1, 2]); }, mosfet(k, p) { transistor(k, p, [1, 0, 2]); },
+  reed(k, p) { k.seat(p); if (!k.uno) return closeLeg(k, p); if (k.loose(p, 0)) toPin(k, p, 0, k.freePin(2)); toGnd(k, p, 1); },
+  pir(k, p) { toPlus(k, p, 0); toGnd(k, p, 2); if (k.loose(p, 1)) toPin(k, p, 1, k.freePin(2)); },
+  joystick(k, p) { toGnd(k, p, 0); toPlus(k, p, 1); for (const t of [2, 3]) if (k.loose(p, t)) toPin(k, p, t, k.freePin('a')); if (k.loose(p, 4)) toPin(k, p, 4, k.freePin(2)); },
+  hc595(k, p) {
+    const H = HC595; k.seat(p); for (const t of [H.vcc, H.clr]) toPlus(k, p, t); for (const t of [H.gnd, H.oe]) toGnd(k, p, t);
+    for (const [t, pin] of [[H.ser, 11], [H.uebernahme, 12], [H.takt, 13]]) if (k.loose(p, t)) toPin(k, p, t, k.freePin(pin));
+  },
+  l293d(k, p) { // ein Motor zwischen Ausgang 1 und 2
+    k.seat(p); toPlus(k, p, L293.vcc); toPlus(k, p, L293.vm); toGnd(k, p, L293.gnd); let halb = L293.k.filter(([, y]) => !k.loose(p, y));
+    if (!halb.length) { const m = k.of('motor').find((q) => k.loose(q, 0) && k.loose(q, 1)) || k.add('motor'); halb = [L293.k[0], L293.k[1]]; halb.forEach(([, y], t) => k.link(m, t, k.ct(p, y).site)); }
+    for (const e of new Set(halb.map((x) => x[2]))) if (k.loose(p, e)) toPin(k, p, e, k.freePin('pwm')); for (const [a] of halb) if (k.loose(p, a)) toPin(k, p, a, k.freePin(8));
+  },
   ne555(k, p) { // Blinker: 10 kOhm, 47 kOhm, 10 µF
     k.seat(p); toGnd(k, p, 0); toPlus(k, p, 7); if (k.loose(p, 3)) k.wire(k.tap(k.ct(p, 3)), k.free(k.rail('plus')), 'rot');
     if (k.loose(p, 1) && k.loose(p, 5) && k.loose(p, 6)) {
@@ -89,6 +104,9 @@ export function closeLeg(k, p) { // Loses Bein dorthin führen, wo der Kreis sic
 function transistor(k, p, [c, b, e]) {
   k.seat(p); toGnd(k, p, e); if (k.loose(p, b)) { const [, s] = k.bridge(k.ct(p, b), 'resistor', { r: p.type === 'npn' ? 1000 : 220 }); const pin = k.freePin('pwm'); k.wire(k.tap(s ? k.siteCt(s) : k.ct(p, b), k.pin(pin)), k.pin(pin)); }
   if (k.loose(p, c)) { const load = k.of('motor').concat(k.of('lamp'), k.of('relay')).find((q) => k.loose(q, 0) && k.loose(q, 1)); if (load) { toPlus(k, load, 0); k.link(load, 1, k.ct(p, c).site); if (load.type !== 'lamp') flyback(k, load); } else { const l = k.add('led', { color: 'gruen' }), [, t] = k.bridge(k.ct(l, 0), 'resistor', { r: 150 }); k.wire(k.tap(k.siteCt(t)), k.free(k.rail('plus'))); k.wire(k.tap(k.ct(l, 1)), k.tap(k.ct(p, c)), 'gelb'); } }
+}
+export function ledAnRegister(k, p) { // nächste LED an den ersten freien Ausgang
+  const t = HC595.q.find((x) => k.loose(p, x)); if (t === undefined) return []; const l = k.add('led', { color: 'rot' }), [r, s] = k.bridge(k.ct(l, 0), 'resistor', { r: 470 }); k.wire(k.tap(k.siteCt(s)), k.tap(k.ct(p, t))); k.link(l, 1, k.rail('gnd')); return [l.id, r.id];
 }
 export function hook(c, p) { const k = new Kit(c), n = c.parts.length; recipe[p.type](k, p); return [p.id, ...c.parts.slice(n).map((q) => q.id)]; }
 export function program(c) { const s = writeProgram(devices(new Kit(c))); if (s) c.code = s; return s; }

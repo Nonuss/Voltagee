@@ -1,13 +1,13 @@
 // Erkennt an der Verdrahtung, wie herum eine LED oder ein Summer gemeint ist, und dreht das Teil passend.
-import { Kit } from './kit.js';
+import { Kit, AUS } from './kit.js';
 import { flip } from '../core/edit.js';
 
 const GEPOLT = ['led', 'buzzer'];
 // Was liegt an diesem Netz an? 2 = fester Pluspol, 1 = Pin, 0 = GND
 function pegel(k) {
-  const { src, gnd, pins } = k.roles(), wechsel = new Set();
+  const { src, gnd, pins } = k.roles(), wechsel = new Set(), chip = new Set(k.c.parts.flatMap((p) => (AUS[p.type] || []).map((t) => k.net(p, t)))), fest = k.uno ? k.pinNet('GND') : k.source ? k.net(k.source, 1) : -1; // Ausgänge von Chips verhalten sich wie Pins
   for (const p of k.c.parts) if (p.type === 'ac' || p.type === 'trafo') p.type === 'ac' ? [0, 1].forEach((t) => wechsel.add(k.net(p, t))) : [2, 3].forEach((t) => wechsel.add(k.net(p, t)));
-  return (n) => (wechsel.has(n) ? 'wechsel' : gnd.has(n) && src.has(n) ? 'beides' : gnd.has(n) ? 0 : pins.has(n) ? 1 : src.has(n) ? 2 : undefined);
+  return (n) => (wechsel.has(n) ? 'wechsel' : chip.has(n) && n !== fest ? 1 : gnd.has(n) && src.has(n) ? 'beides' : gnd.has(n) ? 0 : pins.has(n) ? 1 : src.has(n) ? 2 : undefined);
 }
 // Muss dieses Teil gedreht werden? Nur wenn der Strom so herum nie, anders herum aber schon fließen könnte.
 export function verkehrt(k, p) {

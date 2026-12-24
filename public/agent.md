@@ -73,7 +73,7 @@ Ohne Zugriff auf einen Browser oder ein Terminal gibst du den Plan einfach aus. 
 ## Proben
 
 - `setze` und `erwarte` nennen Teile immer beim Namen, nie nach Typ oder Pin, zum Beispiel `"setze": { "POTI1": 0.5, "US1": 40 }`.
-- `setze`: Taster `"gedrückt"` oder `"los"`, Schalter `"rechts"` oder `"links"`, Potentiometer 0 bis 1, `ldr` in Lux, `ntc` und `tmp36` in °C, `sonar` in cm. Ein Taster bleibt gedrückt, bis du ihn loslässt. Er prellt dabei wie ein echter.
+- `setze`: Taster `"gedrückt"` oder `"los"`, Schalter `"rechts"` oder `"links"`, Potentiometer 0 bis 1, `ldr` in Lux, `ntc` und `tmp36` in °C, `sonar` in cm, `solar` in Watt je Quadratmeter, `reed` und `pir` `true` oder `false` (Magnet da, jemand bewegt sich), Joystick `"links"`, `"rechts"`, `"oben"`, `"unten"`, `"mitte"`, `"gedrückt"` oder genau `{ "x": 0.5, "y": 0 }` von -1 bis 1. Ein Taster bleibt gedrückt, bis du ihn loslässt. Er prellt dabei wie ein echter.
 - Jede Probe kennt nur `was`, `setze`, `sende`, `warte` und `erwarte`, jedes höchstens einmal. Zuerst wird gesetzt und gesendet, dann gewartet, dann geprüft. Passiert etwas nacheinander, etwa erst erwärmen und dann abkühlen, schreib dafür mehrere Proben.
 - `sende`: Text an den seriellen Monitor.
 - `warte`: Sekunden bis zur Prüfung, ohne Angabe 0.5, höchstens 20.
@@ -86,6 +86,7 @@ Ohne Zugriff auf einen Browser oder ein Terminal gibst du den Plan einfach aus. 
 | battery | Batterie | plus, minus | v: 9, 1.5, 3, 6 |
 | lab | Labornetzgerät | plus, minus | v: 0 bis 30 V; ilim: 0.01 bis 3 A |
 | ac | Wechselspannung | 1, 2 | amp: 0.1 bis 20 V; freq: 0.2, 0.5, 1, 2, 5, 10, 50, 100, 440, 1000; shape: sinus, rechteck, dreieck; offset: -10 bis 10 V |
+| solar | Solarmodul | plus, minus | sun: 1 bis 1000 W/m² |
 | resistor | Widerstand | 1, 2 | r: jeder Wert der Reihe E12 von 1 Ω bis 1 MΩ, zum Beispiel 220, "4,7k" |
 | pot | Potentiometer | links, mitte, rechts | pos: 0 bis 1; r: 1000, 2000, 5000, 10000, 50000, 100000 |
 | elko | Elko | plus, minus | c: 0.000001, 0.0000022, 0.0000047, 0.00001, 0.000022, 0.000047, 0.0001, 0.00022, 0.00047, 0.001, 0.0022; vmax: 6.3, 10, 16, 25, 50 |
@@ -95,6 +96,7 @@ Ohne Zugriff auf einen Browser oder ein Terminal gibst du den Plan einfach aus. 
 | fuse | Sicherung | 1, 2 | i: 0.1, 0.2, 0.5, 1, 2, 3 |
 | button | Taster | 1, 2 | hold: true oder false |
 | slide | Schiebeschalter | links, mitte, rechts | on: true oder false |
+| reed | Reedkontakt | 1, 2 | magnet: true oder false |
 | relay | Relais 5 V | spule1, spule2, com, no, nc | keine |
 | led | LED | plus, minus | color: rot, orange, gelb, gruen, blau, weiss |
 | rgb | RGB-LED | rot, kathode, gruen, blau | keine |
@@ -109,12 +111,16 @@ Ohne Zugriff auf einen Browser oder ein Terminal gibst du den Plan einfach aus. 
 | ntc | Temperaturfühler (NTC) | 1, 2 | temp: -20 bis 100 °C |
 | tmp36 | Temperatursensor TMP36 | plus, signal, gnd | temp: -40 bis 125 °C |
 | sonar | Ultraschallsensor HC-SR04 | vcc, trig, echo, gnd | dist: 2 bis 400 cm |
+| pir | Bewegungsmelder HC-SR501 | vcc, signal, gnd | move: true oder false; zeit: 3, 5, 10, 30, 60, 300 |
+| joystick | Joystick | gnd, vcc, x, y, taste | x: -1 bis 1; y: -1 bis 1; hold: true oder false |
 | diode | Diode | plus, minus | model: 1N4007, 1N4148, 1N5819 |
 | zener | Zenerdiode | plus, minus | vz: 3.3, 5.1, 6.2, 9.1, 12 |
 | npn | NPN-Transistor | c, b, e | model: BC547, PN2222A |
 | pnp | PNP-Transistor | c, b, e | keine |
 | mosfet | MOSFET IRLZ44N | gate, drain, source | keine |
 | ne555 | Timer NE555 | gnd, trigger, ausgang, reset, steuerung, schwelle, entladen, vcc | keine |
+| hc595 | Schieberegister 74HC595 | qb, qc, qd, qe, qf, qg, qh, gnd, weiter, loeschen, takt, uebernahme, oe, daten, qa, vcc | keine |
+| l293d | Motortreiber L293D | en12, ein1, aus1, gnd, gnd2, aus2, ein2, vmotor, en34, ein3, aus3, gnd3, gnd4, aus4, ein4, vcc | keine |
 | meter | Multimeter | rot, schwarz | mode: V, A, O |
 
 Beim NPN PN2222A und BC547 heißen die Anschlüsse immer c, b und e, Voltagee kennt die Reihenfolge der Beine.
@@ -128,6 +134,10 @@ Beim NPN PN2222A und BC547 heißen die Anschlüsse immer c, b und e, Voltagee ke
 - Potentiometer: `rechts` an 5V, `links` an GND, `mitte` an den analogen Pin. So steigt der Wert beim Aufdrehen, und 1 ist ganz aufgedreht.
 - LDR und NTC bilden mit 10 kΩ einen Spannungsteiler an einem analogen Pin.
 - `analogWrite` geht nur an 3, 5, 6, 9, 10, 11. Solange `tone()` läuft, sind 3 und 11 dafür tabu, mit `Servo.h` 9 und 10.
+- Schieberegister `hc595`: `vcc` und `loeschen` an 5V, `gnd` und `oe` an GND, `daten`, `takt` und `uebernahme` an je einen Pin. `shiftOut(DATEN, TAKT, MSBFIRST, wert)` legt Bit 0 an `qa` und Bit 7 an `qh`, sichtbar wird es, wenn `uebernahme` von LOW auf HIGH geht. Alle Ausgänge zusammen höchstens 70 mA: 470 Ω je LED, bei Grün, Blau und Weiß 330 Ω. Für mehr Ausgänge `weiter` an `daten` des nächsten Chips.
+- Motor in beide Richtungen: `l293d` mit `vcc` und `vmotor` an 5V und `gnd` an GND, Motor zwischen `aus1` und `aus2`. `ein1` und `ein2` bestimmen die Richtung, `en12` an einem PWM-Pin die Drehzahl. Die Freilaufdioden sind eingebaut. Rund 1,5 V bleiben im Chip.
+- `pir` liefert 3,3 V, solange sich jemand bewegt und danach noch so viele Sekunden wie `zeit`. `reed` zwischen Pin und GND mit `INPUT_PULLUP`, mit Magnet liest man LOW. Der Joystick braucht `gnd`, `vcc`, `x` und `y` an analogen Pins, `taste` mit `INPUT_PULLUP`. Links und oben sind 0, die Mitte liegt nur ungefähr bei 512.
+- Ein Solarmodul `solar` liefert höchstens 183 mA und ist nur für Aufbauten ohne Arduino gedacht.
 - Das LCD hängt an A4 (`sda`) und A5 (`scl`). Dann sind diese beiden Pins vergeben. Adresse 0x27, 16 Zeichen, 2 Zeilen. Starten mit `lcd.init()` und `lcd.backlight()`, das dauert eine gute Sekunde.
 - Lass D0 und D1 frei, sie gehören dem seriellen Monitor.
 - Der Aufbau muss auf ein Steckbrett mit 63 Spalten passen. Bis etwa 35 Teile geht das gut.
@@ -136,7 +146,7 @@ Beim NPN PN2222A und BC547 heißen die Anschlüsse immer c, b und e, Voltagee ke
 
 Voltagee versteht einen Teil von C++. Zahlen verhalten sich wie am Uno: `int` hat 16 Bit, für `millis()` nimm `unsigned long`.
 
-- Funktionen: `pinMode`, `digitalWrite`, `digitalRead`, `analogRead`, `analogWrite`, `delay`, `delayMicroseconds`, `tone`, `noTone`, `pulseIn`, `millis`, `micros`, `random`, `randomSeed`, `map`, `pow`, `sqrt`, `sin`, `cos`, `tan`, `exp`, `log`, `log10`, `floor`, `ceil`, `fabs`, `round`, `isDigit`, `isAlpha`, `bitRead`, `bit`, `lround`, `isnan`, `lowByte`, `highByte`, `bitSet`, `bitClear`, `bitWrite`, `snprintf`, `sprintf`, `strcmp`, `strlen`, `dtostrf`, `abs`, `min`, `max`, `sq`, `constrain`, `sizeof`
+- Funktionen: `pinMode`, `digitalWrite`, `digitalRead`, `analogRead`, `analogWrite`, `delay`, `delayMicroseconds`, `tone`, `noTone`, `pulseIn`, `shiftOut`, `shiftIn`, `millis`, `micros`, `random`, `randomSeed`, `map`, `pow`, `sqrt`, `sin`, `cos`, `tan`, `exp`, `log`, `log10`, `floor`, `ceil`, `fabs`, `round`, `isDigit`, `isAlpha`, `bitRead`, `bit`, `lround`, `isnan`, `lowByte`, `highByte`, `bitSet`, `bitClear`, `bitWrite`, `snprintf`, `sprintf`, `strcmp`, `strlen`, `dtostrf`, `abs`, `min`, `max`, `sq`, `constrain`, `sizeof`
 - Bibliotheken: `Servo.h`, `LiquidCrystal_I2C.h`, `Wire.h`
 - Serial: `begin`, `print`, `println`, `available`, `read`, `parseInt`, `readString`, `readStringUntil`, `write`, `flush`, `setTimeout`
 - Servo: `attach`, `write`, `writeMicroseconds`, `read`, `detach`, `attached`

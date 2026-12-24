@@ -1,9 +1,10 @@
 // Welcher Wert passt? Rechnet für ein ausgewähltes Teil den richtigen Wert aus und erklärt die Rechnung.
-import { Kit, PASS } from './kit.js';
+import { Kit, PASS, volt } from './kit.js';
 import { si, nextR, R_VALUES } from '../parts/catalog.js';
-import { LED } from '../core/elements.js';
+import { LED, HC595 } from '../core/elements.js';
 import { byId } from '../core/edit.js';
 
+const ZIEL_REG = 0.007; // acht LEDs an einem Schieberegister bleiben damit unter 70 mA
 export const ZIEL = 0.015; // Übliche LEDs vertragen 20 mA, 15 mA sind hell und schonend
 const RGB = { 0: 'rot', 2: 'gruen', 3: 'blau' };
 const FARBE = { rot: 'rote', orange: 'orange', gelb: 'gelbe', gruen: 'grüne', blau: 'blaue', weiss: 'weiße' };
@@ -17,15 +18,16 @@ export function vorR(u, i = ZIEL) { const r = nextR(u / i); return (u * u) / r >
 function punkt(k, n) {
   const c = k.c, u = k.uno, { pins, gnd } = k.roles();
   const chip = c.parts.find((p) => p.type === 'ne555' && k.net(p, 2) === n);
-  if (chip) { const v = u && k.net(chip, 7) === k.pinNet('5V') ? 5 : k.source?.props.v; return v ? { plus: v - 1.4, minus: true } : null; }
+  if (chip) { const v = u && k.net(chip, 7) === k.pinNet('5V') ? 5 : k.sourceV; return v ? { plus: v - 1.4, minus: true } : null; }
+  const reg = c.parts.find((p) => p.type === 'hc595' && HC595.q.some((t) => k.net(p, t) === n)); if (reg) { const v = u && k.net(reg, HC595.vcc) === k.pinNet('5V') ? 5 : k.sourceV; return v ? { plus: v, minus: true, reg: true } : null; }
   if (gnd.has(n)) return { minus: true };
   if (pins.has(n)) return k.partsAt(n).filter(({ p }) => p.type !== 'uno').length > 1 ? null : { plus: 5, minus: true, pin: true };
   if (u && (n === k.pinNet('5V') || n === k.pinNet('IOREF'))) return { plus: 5 };
   if (u && n === k.pinNet('3.3V')) return { plus: 3.3 };
-  const q = c.parts.find((p) => ['battery', 'lab'].includes(p.type) && k.net(p, 0) === n); return q ? { plus: q.props.v } : null;
+  const q = c.parts.find((p) => ['battery', 'lab', 'solar'].includes(p.type) && k.net(p, 0) === n); return q ? { plus: volt(q) } : null;
 }
 const fest = (k, n) => { const { src, gnd } = k.roles(); return src.has(n) || gnd.has(n); };
-const WEITER = new Set(['resistor', 'led', 'rgb', 'seg7', 'fuse', 'button', 'npn', 'mosfet', 'meter']);
+const WEITER = new Set(['resistor', 'led', 'rgb', 'seg7', 'fuse', 'button', 'reed', 'npn', 'mosfet', 'meter']);
 
 // Einem unverzweigten Strang folgen, bis er an einem festen Punkt endet
 function folge(k, start, net) {
@@ -51,12 +53,12 @@ function strang(k, p) {
   const vor = leds[0].vor; if (leds.some((x) => x.vor !== vor)) return null; // eine sperrt
   const [hoch, tief] = vor ? [a.ende, b.ende] : [b.ende, a.ende]; if (!hoch.plus || !tief.minus) return null;
   const rs = alle.filter((x) => x.p.type === 'resistor').map((x) => x.p); if (p.type === 'resistor') rs.push(p);
-  return { v: hoch.plus, leds, rs, vf: leds.reduce((s, x) => s + (LED[farbe(x)] || LED.rot).vf, 0) };
+  return { v: hoch.plus, reg: hoch.reg || tief.reg, leds, rs, vf: leds.reduce((s, x) => s + (LED[farbe(x)] || LED.rot).vf, 0) };
 }
 
 // Strom, der im LED-Strang höchstens fließt, und der passende Widerstand
 export function ledWert(c, p, k = new Kit(c)) {
-  const s = strang(k, p); if (!s) return null; const u = s.v - s.vf, ziel = s.leds.some((x) => x.p.type === 'seg7') ? 0.01 : ZIEL;
+  const s = strang(k, p); if (!s) return null; const u = s.v - s.vf, ziel = s.reg ? ZIEL_REG : s.leds.some((x) => x.p.type === 'seg7') ? 0.01 : ZIEL;
   const teil = p.type === 'resistor' ? p : s.rs[0], rest = s.rs.filter((x) => x !== teil).reduce((n, x) => n + x.props.r, 0);
   if (u < 0.25) return { ...s, u, zuwenig: true };
   const r = rest ? nextR(Math.max(1, u / ziel - rest)) : vorR(u, ziel), ist = s.rs.reduce((n, x) => n + x.props.r, 0);
@@ -72,12 +74,12 @@ function ledText(w, p, setzR) {
   const rech = `Von ${V(w.v)} ${eine ? 'braucht' : 'brauchen'} ${eine ? `die ${wer}` : `die ${wer}`} rund ${V(w.vf)}. Für den Widerstand bleiben ${V(w.u)}.`;
   const formel = `${V(w.u)} : ${si(w.ziel, 'A', 2)} = ${si(w.u / w.ziel, 'Ω', 3)}`;
   const wahl = w.rest ? ` Ein Teil davon ist mit ${R(w.rest)} schon da.` : '';
-  const text = `${rech}${wahl} Mit ${R(w.r)} fließen höchstens ${si(w.neu, 'A', 2)}, üblich sind bis zu 20 mA.`;
+  const text = `${rech}${wahl} Mit ${R(w.r)} fließen höchstens ${si(w.neu, 'A', 2)}, ${w.reg ? 'denn das Schieberegister verträgt für alle acht Ausgänge zusammen nur 70 mA' : 'üblich sind bis zu 20 mA'}.`;
   const dazu = w.rest ? '' : stufe(w.u / w.ziel, w.r);
   if (!w.teil) return { kopf: `${R(w.r)} passen`, text, formel, dazu, fix: setzR && p.type === 'led' ? { label: `${R(w.r)} einsetzen`, run: (c) => setzR(c, p.id, w.r), heal: [p.id] } : null };
   if (w.teil.props.r === w.r) return { kopf: `${R(w.r)} passen`, text, formel, dazu, ok: true };
-  const passt = w.i >= 0.005 && w.i <= 0.018, fix = einsetzen(w.teil.id, 'r', w.r, `${R(w.r)} einsetzen`);
-  return { kopf: passt ? `${R(w.teil.props.r)} passen auch` : `${R(w.r)} passen besser`, text: `${text} Mit deinen ${R(w.teil.props.r)} sind es höchstens ${si(w.i, 'A', 2)}${w.i > 0.02 ? ', das ist zu viel' : w.i < 0.005 ? ', da leuchtet sie nur schwach' : ''}.`.replace('leuchtet sie', eine ? 'leuchtet sie' : 'leuchten sie'), formel, dazu, ok: passt, fix };
+  const passt = w.i >= (w.reg ? 0.004 : 0.005) && w.i <= (w.reg ? 0.0088 : 0.018), fix = einsetzen(w.teil.id, 'r', w.r, `${R(w.r)} einsetzen`);
+  return { kopf: passt ? `${R(w.teil.props.r)} passen auch` : `${R(w.r)} passen besser`, text: `${text} Mit deinen ${R(w.teil.props.r)} sind es höchstens ${si(w.i, 'A', 2)}${w.i > 0.02 || (w.reg && w.i > 0.0088) ? ', das ist zu viel' : w.i < (w.reg ? 0.004 : 0.005) ? ', da leuchtet sie nur schwach' : ''}.`.replace('leuchtet sie', eine ? 'leuchtet sie' : 'leuchten sie'), formel, dazu, ok: passt, fix };
 }
 
 function bereich(p, von, bis, gut, text) {
@@ -89,7 +91,7 @@ const FRAGE = { led: 'Welcher Widerstand passt?', rgb: 'Welche Widerstände pass
 // Ergebnis für die rechte Spalte, oder null, wenn sich nichts Sinnvolles sagen lässt. strom(p): höchster gemessener Strom
 export function passend(c, id, { strom = () => 0, setzR } = {}) {
   const p = byId(c, id), frage = p && FRAGE[p.type]; if (!frage) return null; const k = new Kit(c), raus = (x) => x && { frage, ...x };
-  const v = k.uno ? 5 : k.source?.props.v ?? 5;
+  const v = k.uno ? 5 : k.sourceV ?? 5;
   if (p.type === 'rgb' || p.type === 'seg7') {
     if (v < 3.4) return null; const r = (f, i) => R(vorR(v - LED[f].vf, i));
     return raus(p.type === 'seg7' ? { kopf: `${r('rot', 0.01)} je Balken`, text: `Jeder Balken ist eine rote LED und braucht einen eigenen Widerstand. An ${V(v)} fließen damit rund 10 mA je Balken, das ist hell genug und schont die Quelle.` }
@@ -109,7 +111,7 @@ export function passend(c, id, { strom = () => 0, setzR } = {}) {
   for (const t of [0, 1]) {
     const hier = k.partsAt(n[t]).filter(({ p: q }) => q.id !== p.id), da = (typ, a) => hier.find(({ p: q, k: x }) => q.type === typ && (a === undefined || x === a))?.p, fuehler = da('ldr') || da('ntc');
     if (schiene(n[1 - t]) && pins.has(n[t]) && fuehler) return raus(bereich(p, 4700, 22000, 10000, fuehler.type === 'ldr' ? 'Der Teiler unterscheidet am besten, wenn beide Widerstände ähnlich groß sind. Der Lichtsensor hat rund 10 kΩ bei Dämmerlicht. Für helles Licht darf der Wert kleiner sein.' : 'Der Teiler unterscheidet am besten, wenn beide Widerstände ähnlich groß sind. Der Fühler hat 10 kΩ bei 25 °C.'));
-    if (schiene(n[1 - t]) && pins.has(n[t]) && da('button')) return raus(bereich(p, 4700, 100000, 10000, 'Er hält den Pin in Ruhe auf einem festen Pegel. Bei 10 kΩ und 5 V fließen beim Drücken nur 0,5 mA. Ein viel kleinerer Wert verschwendet Strom, ein viel größerer macht den Pin empfindlich für Störungen.'));
+    if (schiene(n[1 - t]) && pins.has(n[t]) && (da('button') || da('reed'))) return raus(bereich(p, 4700, 100000, 10000, 'Er hält den Pin in Ruhe auf einem festen Pegel. Bei 10 kΩ und 5 V fließen beim Drücken nur 0,5 mA. Ein viel kleinerer Wert verschwendet Strom, ein viel größerer macht den Pin empfindlich für Störungen.'));
     if (da('mosfet', 0)) return raus(schiene(n[1 - t]) ? bereich(p, 4700, 100000, 10000, 'Er zieht das Gate auf 0 V, solange der Pin noch nichts vorgibt. So bleibt der MOSFET beim Einschalten sicher aus.') : bereich(p, 100, 1000, 220, 'Das Gate nimmt nur beim Umschalten kurz Strom auf. Der Widerstand begrenzt diesen Stoß, damit der Pin ihn verträgt.'));
     const tr = da('npn', 1); if (tr && pins.has(n[1 - t])) {
       const i = strom(tr); if (i < 0.001) return raus({ kopf: '1 kΩ ist ein guter Anfang', text: 'An der Basis bleiben rund 0,7 V, mit 1 kΩ fließen aus einem Pin dann rund 4 mA. Sobald der Transistor schaltet, rechnet Voltagee mit dem gemessenen Strom.', fix: p.props.r === 1000 ? null : einsetzen(p.id, 'r', 1000, '1 kΩ einsetzen') });

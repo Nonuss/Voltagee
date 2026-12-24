@@ -424,6 +424,90 @@ class Lcd extends El { // GND, VCC, SDA, SCL
     this.i.set([-a, a - b - c, b, c]); this.st.pow = this.v(S, 1, 0) > 4;
   }
 }
+// Rauschen an einem offenen Eingang, wie es das Netz in die Luft streut
+const flattern = (S, k, u) => ((2.5 + 1.6 * Math.sin(S.tEval * 314.16 + k) + 1.2 * Math.sin(S.tEval * 47 + k * 2.3)) * u) / 5;
+// Schieberegister 74HC595. Klemmen wie am Chip: 1 bis 7 QB bis QH, 8 GND, 9 QH', 10 SRCLR, 11 SRCLK, 12 RCLK, 13 OE, 14 SER, 15 QA, 16 VCC
+export const HC595 = { q: [14, 0, 1, 2, 3, 4, 5, 6], gnd: 7, weiter: 8, clr: 9, takt: 10, uebernahme: 11, oe: 12, ser: 13, vcc: 15 };
+class Hc595 extends El {
+  constructor(part, n, st, env) {
+    super(part, n, st); const H = HC595; this.ein = [H.clr, H.takt, H.uebernahme, H.oe, H.ser]; this.offen = this.ein.map((k) => !!env.lose?.[k]);
+    st.sr ??= 0x96; st.q ??= 0x96; st.l ??= [1, 0, 0, 0, 0]; // Nach dem Einschalten steht im echten Chip Zufall
+  }
+  get maxDt() { return this.offen.some(Boolean) ? 0.004 : 1; }
+  an() { return this.st.pow && !this.st.broken; }
+  // Ausgang: Innenwiderstand nach Datenblatt (0,2 V bei 6 mA)
+  aus(k) { const on = k < 8 ? (this.st.q >> k) & 1 : (this.st.sr >> 7) & 1; return [k < 8 ? HC595.q[k] : HC595.weiter, on, on ? 33 : 28]; }
+  stamp(S) {
+    const n = this.n, H = HC595, u = this.v(S, H.vcc, H.gnd); S.cond(n[H.vcc], n[H.gnd], this.st.broken ? 1e-9 : 2e-6);
+    this.ein.forEach((k, i) => { S.cond(n[k], n[H.gnd], 1e-8); if (this.offen[i]) S.cur(n[H.gnd], n[k], flattern(S, i, u) * 1e-8); });
+    for (let k = 0; k < 9; k++) { const [t, on, r] = this.aus(k); if (this.an() && (k === 8 || !this.st.l[3])) S.cond(n[t], n[on ? H.vcc : H.gnd], 1 / r); else S.cond(n[t], n[H.gnd], 1e-9); }
+  }
+  accept(S) {
+    const H = HC595, st = this.st, i = this.i.fill(0), u = this.v(S, H.vcc, H.gnd), br = (a, b, x) => { i[a] += x; i[b] -= x; };
+    br(H.vcc, H.gnd, u * (st.broken ? 1e-9 : 2e-6)); for (const k of this.ein) br(k, H.gnd, this.v(S, k, H.gnd) * 1e-8);
+    for (let k = 0; k < 9; k++) { const [t, on, r] = this.aus(k); if (this.an() && (k === 8 || !st.l[3])) { const g = on ? H.vcc : H.gnd; br(t, g, this.v(S, t, g) / r); } }
+    if (heat(st, 'ueber', Math.max(0, u - 7), S.dt, 0.02) > 0.05 && !st.broken) { st.broken = 'durchgebrannt'; S.changed(); }
+    const pow = u > 1.9; if (pow !== !!st.pow) { st.pow = pow; if (!pow) { st.sr = 0x96; st.q = 0x96; } S.changed(); } if (!pow) return;
+    const l = this.ein.map((k, j) => { const x = this.offen[j] ? flattern(S, j, u) : this.v(S, k, H.gnd); return x > 0.55 * u ? 1 : x < 0.4 * u ? 0 : st.l[j]; }), alt = st.l, sr = st.sr, q = st.q; st.l = l;
+    if (l[2] && !alt[2]) st.q = sr; // die Ausgänge übernehmen den Stand vor einem gleichzeitigen Schiebetakt
+    if (st.q !== q) st.wechsel = S.t1;
+    if (!l[0]) st.sr = 0; else if (l[1] && !alt[1]) st.sr = ((sr << 1) | l[4]) & 255;
+    if (st.q !== q || (st.sr >> 7) !== (sr >> 7) || l[3] !== alt[3]) S.changed();
+  }
+}
+// Motortreiber L293D: vier Halbbrücken mit eingebauten Freilaufdioden. Klemmen wie am Chip
+export const L293 = { k: [[1, 2, 0], [6, 5, 0], [9, 10, 8], [14, 13, 8]], gnd: 3, vm: 7, vcc: 15 }; // Eingang, Ausgang, Freigabe
+const L_OBEN = [9.14e-9, 0.05, 0.83], L_UNTEN = [4.99e-7, 0.05, 0.83], L_DIODE = [1.36e-8, 0.05, 0.7]; // 1,4 V, 1,2 V und 1,3 V bei 0,6 A
+class L293d extends El {
+  constructor(part, n, st, env) { super(part, n, st); this.nonlinear = true; this.offen = env.lose || []; st.e ??= [0, 0]; st.a ??= [0, 0, 0, 0]; }
+  zweige() { // [von, nach, Kennlinie], jeder leitet nur in eine Richtung
+    const { gnd, vm } = L293, st = this.st, Z = []; L293.k.forEach(([, y], c) => { if (st.pow && !st.broken && st.e[c >> 1]) Z.push(st.a[c] ? [vm, y, L_OBEN] : [y, gnd, L_UNTEN]); Z.push([y, vm, L_DIODE], [gnd, y, L_DIODE]); }); return Z;
+  }
+  ruhe() { const st = this.st; if (!st.pow || st.broken) return 1e-6; const tief = st.a.filter((x, c) => st.e[c >> 1] && !x).length; return (st.e[0] || st.e[1] ? 0.013 + 0.0055 * tief : 0.008) / 5; } // 8 bis 35 mA aus der Logikversorgung
+  stamp(S) {
+    const n = this.n, { gnd, vcc, vm } = L293; S.cond(n[vcc], n[gnd], this.ruhe()); S.cond(n[vm], n[gnd], 1e-4);
+    for (const k of [0, 8, 1, 6, 9, 14]) { S.cond(n[k], n[vcc], 6.6e-7); S.cond(n[k], n[gnd], 1e-9); }
+    for (const [a, b, m] of this.zweige()) { const v = S.v(n[a]) - S.v(n[b]), [i, g] = diodeIV(v, ...m); S.cond(n[a], n[b], g + 1e-9); S.cur(n[a], n[b], i - g * v); }
+  }
+  accept(S) {
+    const { gnd, vcc, vm, k } = L293, st = this.st, i = this.i.fill(0), br = (a, b, x) => { i[a] += x; i[b] -= x; };
+    br(vcc, gnd, this.v(S, vcc, gnd) * this.ruhe()); br(vm, gnd, this.v(S, vm, gnd) * 1e-4); for (const e of [0, 8, 1, 6, 9, 14]) { br(e, vcc, this.v(S, e, vcc) * 6.6e-7); br(e, gnd, this.v(S, e, gnd) * 1e-9); }
+    for (const [a, b, m] of this.zweige()) { const v = this.v(S, a, b); br(a, b, diodeIV(v, ...m)[0] + v * 1e-9); }
+    const h = heat(st, 'last', Math.max(...k.map(([, y]) => Math.abs(i[y]))), S.dt, 1); if ((h > 1.5 || this.v(S, vm, gnd) > 38 || this.v(S, vcc, gnd) > 38) && !st.broken) { st.broken = 'durchgebrannt'; S.changed(); }
+    const pow = this.v(S, vcc, gnd) > 4.2, lies = (t, x) => { if (this.offen[t]) return 1; const u = this.v(S, t, gnd); return u > 2.1 ? 1 : u < 1.6 ? 0 : x; }; // offene Eingänge gelten als HIGH
+    const e = [lies(0, st.e[0]), lies(8, st.e[1])], a = k.map(([x], c) => lies(x, st.a[c])); if (pow !== !!st.pow || e.some((x, c) => x !== st.e[c]) || a.some((x, c) => x !== st.a[c])) { Object.assign(st, { pow, e, a }); S.changed(); }
+  }
+}
+// Bewegungsmelder HC-SR501: VCC, OUT, GND. Ausgang 3,3 V über 1 kOhm
+export const PIR_SPERRE = 2.5;
+class Pir extends El {
+  constructor(...a) { super(...a); this.st.hi ??= false; this.st.ende ??= 0; this.st.sperre ??= 0; }
+  stamp(S) { const [v, o, g] = this.n; S.cond(v, g, 1 / 77000); if (this.st.hi) { S.vccs(v, o, g, o, 1e-3); S.cur(v, o, 3.3e-3); } else S.cond(o, g, 1e-3); }
+  nextEvent() { const s = this.st, z = s.hi ? (this.p.move ? Infinity : s.ende) : this.p.move ? s.sperre : 0; return z > 0 ? z : Infinity; }
+  accept(S) {
+    const st = this.st, q = this.v(S, 0, 2) / 77000, x = st.hi ? (3.3 - this.v(S, 1, 2)) * 1e-3 : -this.v(S, 1, 2) * 1e-3; this.i.set(st.hi ? [q + x, -x, -q] : [q, -x, x - q]);
+    const pow = this.v(S, 0, 2) > 4.3, was = st.hi; if (pow && this.p.move && (st.hi || S.t1 >= st.sperre - 1e-9)) { st.hi = true; st.ende = S.t1 + this.p.zeit; }
+    if (st.hi && (!pow || (!this.p.move && S.t1 >= st.ende - 1e-9))) { st.hi = false; st.sperre = S.t1 + PIR_SPERRE; }
+    if (st.hi !== was) S.changed();
+  }
+}
+// Joystick KY-023: GND, +5V, VRx, VRy, SW. Zwei Potentiometer mit je 10 kOhm, die Mitte liegt nie ganz genau bei der Hälfte
+export const JOY_MITTE = [0.507, 0.492];
+export const joyLage = (c, x) => (x < 0 ? c * (1 + Math.max(-1, x)) : c + (1 - c) * Math.min(1, x));
+class Joystick extends El {
+  teile() { const st = this.st; return [st.zx ?? this.p.x, st.zy ?? this.p.y].map((x, k) => { const f = joyLage(JOY_MITTE[k], x); return [2 + k, Math.max(1e4 * f, 5), Math.max(1e4 * (1 - f), 5)]; }); }
+  taste() { return this.st.pressed || this.p.hold ? 1 / R_ON : 1e-11; }
+  stamp(S) { const n = this.n; for (const [t, a, b] of this.teile()) { S.cond(n[t], n[0], 1 / a); S.cond(n[1], n[t], 1 / b); } S.cond(n[4], n[0], this.taste()); }
+  accept(S) { const i = this.i.fill(0), br = (a, b, x) => { i[a] += x; i[b] -= x; }; for (const [t, a, b] of this.teile()) { br(t, 0, this.v(S, t, 0) / a); br(1, t, this.v(S, 1, t) / b); } br(4, 0, this.v(S, 4, 0) * this.taste()); }
+}
+class Reed extends Contacts { pairs() { return [[0, 1, !!this.p.magnet]]; } }
+// Solarmodul 6 V, 1 W: zwölf Zellen in Reihe. Bei voller Sonne 183 mA Kurzschlussstrom und 7,2 V im Leerlauf
+export function solarIV(v, sonne) { const l = 0.183 * (sonne / 1000), [i, g] = diodeIV(v + l, 3.2e-9, 0.4033, 1); return [i - l + v * 1e-4, g + 1e-4]; } // l mal 1 Ohm Innenwiderstand
+class Solar extends El {
+  constructor(...a) { super(...a); this.nonlinear = true; }
+  stamp(S) { const v = this.v(S, 0, 1), [i, g] = solarIV(v, this.p.sun); S.cond(this.n[0], this.n[1], g); S.cur(this.n[0], this.n[1], i - g * v); }
+  accept(S) { add2(this, solarIV(this.v(S, 0, 1), this.p.sun)[0]); }
+}
 class Meter extends El {
   constructor(...a) { super(...a); if (this.p.mode === 'V') this.g = 1e-7; else if (this.p.mode === 'A') this.g = 10; }
   stamp(S) { if (this.g) S.cond(this.n[0], this.n[1], this.g); else { S.cond(this.n[0], this.n[1], 1e-3); S.cur(this.n[1], this.n[0], 3e-4); } }
@@ -550,6 +634,12 @@ export function makeElement(part, n, st, env) {
     case 'sonar': return new HcSr04(part, n, st);
     case 'lcd': return new Lcd(part, n, st);
     case 'meter': return new Meter(part, n, st);
+    case 'hc595': return new Hc595(part, n, st, env);
+    case 'l293d': return new L293d(part, n, st, env);
+    case 'pir': return new Pir(part, n, st);
+    case 'joystick': return new Joystick(part, n, st);
+    case 'reed': return new Reed(part, n, st);
+    case 'solar': return new Solar(part, n, st);
     default: return null;
   }
 }

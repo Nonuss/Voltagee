@@ -65,4 +65,28 @@ export const BAUTEIL = {
     'Ein Motor macht aus Strom eine Drehung.',
     'In ihm steckt eine Spule zwischen Magneten. Fließt Strom, wird die Spule selbst zum Magneten und stößt sich ab. Ein Umschalter auf der Achse wechselt im richtigen Moment die Richtung, dadurch dreht sie sich immer weiter.',
     'Er braucht viel mehr Strom, als ein Pin liefern darf, beim Anlaufen besonders. Häng ihn nie direkt an einen Pin.'] },
+  reed: { lex: 'reed', text: [
+    'Ein Reedkontakt ist ein Schalter, den ein Magnet betätigt.',
+    'In einem Glasrohr liegen zwei dünne Metallzungen knapp nebeneinander. Kommt ein Magnet in die Nähe, ziehen sie sich an und berühren sich. Dann kann Strom fließen.',
+    'Er hat kein Plus und kein Minus. Das Glas ist empfindlich, bieg die Beine deshalb nicht direkt am Rohr.'] },
+  pir: { lex: 'bewegungsmelder', text: [
+    'Ein Bewegungsmelder merkt, wenn sich ein warmer Körper vor ihm bewegt.',
+    'Er vergleicht die Wärme aus zwei Blickrichtungen. Geht jemand vorbei, wird zuerst die eine und dann die andere wärmer. Dann legt er 3,3 V an seinen Ausgang und hält sie noch ein paar Sekunden.',
+    'Nach dem Einschalten braucht ein echter rund eine Minute, bis er verlässlich arbeitet. Wer ganz still steht, wird nicht bemerkt.'] },
+  joystick: { lex: 'joystick', text: [
+    'In einem Joystick stecken zwei Potentiometer und ein Taster.',
+    'Das eine Potentiometer dreht sich mit, wenn du den Knüppel nach links oder rechts kippst, das andere bei oben und unten. So entstehen zwei Spannungen zwischen 0 und 5 V. Drückst du den Knüppel hinein, verbindet der Taster SW mit GND.',
+    'In der Mitte kommt nie genau die Hälfte heraus. Dein Programm sollte kleine Abweichungen deshalb übersehen.'] },
+  hc595: { lex: 'schieberegister', text: [
+    'Ein Schieberegister macht aus drei Pins acht Ausgänge.',
+    'Es hat innen acht Plätze in einer Reihe. Bei jedem Taktschlag rückt alles einen Platz weiter und vorne kommt ein neues Bit herein. Geht die Leitung Übernehmen auf HIGH, erscheinen alle acht zugleich an den Ausgängen.',
+    'Die Kerbe zeigt, wo Pin 1 ist. Alle Ausgänge zusammen vertragen nur 70 mA, deshalb bekommt jede LED hier 470 Ω.'] },
+  l293d: { lex: 'hbruecke', text: [
+    'Ein Motortreiber lässt Motoren in beide Richtungen laufen.',
+    'Jeder Ausgang kann entweder an Plus oder an GND liegen. Der Motor hängt zwischen zwei Ausgängen. Liegt der linke an Plus und der rechte an GND, dreht er in die eine Richtung, umgekehrt in die andere. Der Freigabe-Pin schaltet das Ganze ein.',
+    'Er braucht zwei Versorgungen: 5 V für seine Logik und Plus für den Motor. Rund 1,5 V bleiben immer im Chip, der Motor bekommt also etwas weniger.'] },
+  solar: { lex: 'solar', text: [
+    'Ein Solarmodul macht aus Licht Strom.',
+    'Das Licht schlägt in jeder Zelle Elektronen los, die nur in eine Richtung weiterkommen. Jede Zelle bringt rund 0,5 V, zwölf in Reihe ergeben 6 V.',
+    'Doppelt so viel Licht heißt doppelt so viel Strom. Im Zimmer ist es viel dunkler als in der Sonne, da reicht es kaum für eine LED.'] },
 };

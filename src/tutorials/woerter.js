@@ -73,6 +73,10 @@ export const WOERTER = [
   { w: 'attach()', t: ['attach'], x: 'Sagt, an welchem Pin der Servo hängt.' },
   { w: 'write()', t: ['write'], x: 'Schickt den Servo auf einen Winkel zwischen 0 und 180 Grad.' },
   { w: 'delayMicroseconds()', t: ['delayMicroseconds'], x: 'Wartet nur Millionstelsekunden, für ganz kurze Pausen.' },
+  { w: 'shiftOut()', t: ['shiftOut'], x: 'Schiebt eine Zahl Bit für Bit über eine Leitung hinaus. In die Klammer kommen der Datenpin, der Taktpin, die Reihenfolge und die Zahl.' },
+  { w: 'shiftIn()', t: ['shiftIn'], x: 'Liest acht Bits nacheinander von einer Leitung und setzt sie zu einer Zahl zusammen.' },
+  { w: 'MSBFIRST', t: ['MSBFIRST'], x: 'Das Bit mit dem größten Wert geht zuerst hinaus. Bei einer Zahl wie 0b10000000 ist das die Eins ganz links.' },
+  { w: 'LSBFIRST', t: ['LSBFIRST'], x: 'Das Bit mit dem kleinsten Wert geht zuerst hinaus, also das ganz rechts.' },
   { w: 'pulseIn()', t: ['pulseIn'], x: 'Stoppt, wie viele Mikrosekunden ein Pin auf HIGH bleibt. Die letzte Zahl ist die Zeit, nach der es aufgibt.' },
 ];
 

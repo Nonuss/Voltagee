@@ -19,11 +19,11 @@ export function solve(c, { max = 9, log = [] } = {}) {
   return { sim, all: advise({ c, sim, codeError: err }), log, stuck: true };
 }
 const bare = (src) => { const c = emptyCircuit(); c.code = DEFAULT_CODE; autoPlace(c, 'board'); autoPlace(c, src); return c; };
-for (const type of ['led', 'rgb', 'buzzer', 'piezo', 'motor', 'relay', 'lamp', 'servo', 'button', 'slide', 'pot', 'ldr', 'ntc', 'tmp36', 'sonar', 'lcd', 'seg7', 'elko', 'npn', 'mosfet', 'resistor']) test(`Helfer am Arduino: ${CATALOG[type].name}`, () => {
+for (const type of ['led', 'rgb', 'buzzer', 'piezo', 'motor', 'relay', 'lamp', 'servo', 'button', 'slide', 'pot', 'ldr', 'ntc', 'tmp36', 'sonar', 'lcd', 'seg7', 'elko', 'npn', 'mosfet', 'resistor', 'reed', 'pir', 'joystick', 'hc595', 'l293d']) test(`Helfer am Arduino: ${CATALOG[type].name}`, () => {
   const c = bare('uno'), p = autoPlace(c, type), r = solve(c); assert.ok(!r.stuck, r.log.join(' > ')); const { sim } = r, e = sim.elById.get(p.id); let pk = 0; for (let i = 0; i < 120; i++) { sim.advance(0.05, 5000); pk = Math.max(pk, ...e.mean.map(Math.abs)); }
   if (['led', 'lamp', 'motor', 'relay', 'buzzer'].includes(type)) assert.ok(pk > 0.004, `kein Strom: ${pk}`); if (type === 'led') assert.ok(pk < 0.021 && pk > 0.009, pk); if (type === 'npn' || type === 'mosfet') assert.ok(pk > 0.005, pk);
 });
-for (const type of ['led', 'motor', 'lamp', 'buzzer', 'relay', 'ne555', 'elko']) test(`Helfer an der Batterie: ${CATALOG[type].name}`, () => { const c = bare('battery'); if (type === 'lamp') c.parts.find((q) => q.type === 'battery').props = { v: 6, ri: 0.6 }; autoPlace(c, type); const r = solve(c); assert.ok(!r.stuck, r.log.join(' > ') + JSON.stringify(r.all.map((x) => x.title))); });
+for (const type of ['led', 'motor', 'lamp', 'buzzer', 'relay', 'ne555', 'elko', 'reed']) test(`Helfer an der Batterie: ${CATALOG[type].name}`, () => { const c = bare('battery'); if (type === 'lamp') c.parts.find((q) => q.type === 'battery').props = { v: 6, ri: 0.6 }; autoPlace(c, type); const r = solve(c); assert.ok(!r.stuck, r.log.join(' > ') + JSON.stringify(r.all.map((x) => x.title))); });
 test('Nur eine LED auf dem Tisch', () => { const c = emptyCircuit(); c.code = DEFAULT_CODE; autoPlace(c, 'led'); const r = solve(c); assert.ok(!r.stuck, r.log.join(' > ')); });
 test('LED ohne Widerstand, verpolt, ohne GND', () => {
   const mk = (f) => { const b = new Builder(); b.board(); b.uno(); f(b); b.code('void setup(){pinMode(13,OUTPUT);}void loop(){digitalWrite(13,HIGH);}'); return solve(b.c); };

@@ -122,7 +122,7 @@ dialog { border: 0; padding: 0; color: var(--ink); background: var(--sur); borde
   .guiding .bench { grid-template: "stage" minmax(0, 1fr) "side" auto / minmax(0, 1fr); } .guiding:not([data-sheet=hilfe]) .side { position: static; transform: none; visibility: visible; max-height: 42dvh; border-radius: 0; box-shadow: none; } .guiding .ins { display: none; } .guiding .guide { padding: 10px 14px 14px; gap: 8px; } .guiding .gn { display: none; } .guiding .shelf, .guiding .drawer { z-index: 14; }
 }
 .legal { margin-top: 20px; padding: 0 4px; font-size: 13px; color: var(--ink2); } .legal a { color: inherit; margin-right: 12px; }
-.p-pot .knob { cursor: grab; }
+.p-pot .knob, .p-joystick .knob { cursor: grab; }
 
 /* Agentenmodus */
 .agent { overflow-y: auto; min-height: 0; padding: 40px 20px 80px; } .ain { max-width: 760px; margin: 0 auto; display: grid; gap: 40px; } .agent h1 { font-size: clamp(32px, 5vw, 46px); font-weight: 800; letter-spacing: -.03em; line-height: 1.05; margin-bottom: 12px; text-wrap: balance; } .agent header p { font-size: 17px; }

@@ -128,6 +128,9 @@ function down(e) {
   const id = e.target.closest?.('[data-id]')?.dataset.id, o = id && byId(app.c, id), host = !o || o.type === 'board' || o.type === 'uno';
   const press = o && pressable(o, e, pt);
   if (o?.type === 'pot' && e.target.closest('.knob') && !placing && !pend) { const q = rotate(2, -1.8, o.rot), c = [o.x + q[0], o.y + q[1]]; drag = { ...base, kind: 'turn', o, c, a: Math.atan2(pt[1] - c[1], pt[0] - c[0]), pos: o.props.pos, tap: o.id }; return; }
+  if (o?.type === 'joystick' && e.target.closest('.knob') && !placing && !pend && !app.wireMode) { // ziehen kippt den Knüppel, tippen oder halten drückt ihn
+    const q = rotate(0, -1.1, o.rot), st = app.sim.st(o.id), an = (x) => { st.pressed = x; app.sim.changed(); }; drag = { ...base, kind: 'stick', o, c: [o.x + q[0], o.y + q[1]], st, an, uhr: setTimeout(() => { an(true); emit('press'); }, 140) }; return;
+  }
   if (app.view === 'strom') { drag = { ...base, kind: 'look', id, press, v: { ...view } }; if (press) press.down(); return; }
   if (placing) { placing.at = pt; drag = { ...base, kind: 'place' }; movePlacing(pt, e); return; }
   const hd = e.target.dataset?.handle;
@@ -164,6 +167,9 @@ function move(e) {
   if (!drag.moved) { if (mvd < (drag.touch ? 9 : 4)) return; drag.moved = true; hover = null; tip.hidden = true; root.classList.add('dragging'); if (drag.press && drag.kind === 'part') drag.press.up(false); if (drag.press && drag.kind !== 'look') drag.press = null; if (drag.kind === 'look' && !drag.press) drag.kind = 'pan'; }
   const pt = unproj(...s);
   if (drag.kind === 'pan') { view.auto = false; view.x = drag.v.x + s[0] - drag.s[0]; view.y = drag.v.y + s[1] - drag.s[1]; applyView(); }
+  else if (drag.kind === 'stick') {
+    clearTimeout(drag.uhr); let [x, y] = rotate((pt[0] - drag.pt[0]) / 1.3, (pt[1] - drag.pt[1]) / 1.3, -drag.o.rot); const r = Math.hypot(x, y); if (r > 1) { x /= r; y /= r; } drag.st.zx = x; drag.st.zy = y; app.sim.changed();
+  }
   else if (drag.kind === 'turn') {
     const a = Math.atan2(pt[1] - drag.c[1], pt[0] - drag.c[0]); let da = a - drag.a; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; drag.a = a;
     if (!drag.snap) { snapshot(); drag.snap = true; } drag.pos += da / (1.5 * Math.PI); const o = byId(app.c, drag.o.id); if (o) setProp(o.id, 'pos', Math.round(Math.min(1, Math.max(0, drag.pos)) * 100) / 100, true); drag.pos = Math.min(1.08, Math.max(-0.08, drag.pos));
@@ -202,6 +208,9 @@ function up(e) {
   if (d.press) d.press.up(!d.moved && e.type === 'pointerup');
   if (e.type === 'pointercancel') { if (d.before && d.undoable) { app.c = JSON.parse(d.before); changed(); } overlay(); return; }
   if (d.kind === 'turn') { if (!d.moved) select([d.o.id]); return; }
+  if (d.kind === 'stick') { // die Feder stellt ihn zurück
+    clearTimeout(d.uhr); delete d.st.zx; delete d.st.zy; if (d.moved || d.st.pressed) d.an(false); else if (e.type === 'pointerup') { d.an(true); emit('press'); setTimeout(() => d.an(false), 150); } if (!d.moved) select([d.o.id]); return;
+  }
   if (d.kind === 'look') { select(d.id && byId(app.c, d.id)?.type !== 'board' ? [d.id] : []); return; }
   if (d.kind === 'pan' && !d.moved && d.from) d.kind = 'wire'; else if (d.kind === 'pan' && !d.moved && d.tap) { select([d.tap]); return; }
   if (d.kind === 'pan') { if (!d.moved && d.clear) select([]); if (!d.moved && app.view === 'strom') select([]); return; }
@@ -218,7 +227,7 @@ function up(e) {
   app.undo.push(d.before); app.redo.length = 0; changed(); emit('built');
 }
 const overBoards = () => { const s = new Set(); for (const p of app.c.parts) if (p.type === 'board' || p.type === 'uno') for (const k of sockets({ parts: [p], wires: [] }).keys()) { if (s.has(k)) return true; s.add(k); } return false; };
-function cancelDrag() { if (drag?.before && drag.undoable) { app.c = JSON.parse(drag.before); changed(); } drag = null; root.classList.remove('dragging'); }
+function cancelDrag() { if (drag?.kind === 'stick') { clearTimeout(drag.uhr); delete drag.st.zx; delete drag.st.zy; drag.an(false); }  if (drag?.before && drag.undoable) { app.c = JSON.parse(drag.before); changed(); } drag = null; root.classList.remove('dragging'); }
 function hoverAt(e, s) {
   if (e.target.closest?.('.quick, .hud')) { hover = null; tip.hidden = true; return; }
   const pt = unproj(...s);

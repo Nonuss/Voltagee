@@ -27,6 +27,12 @@ export function explain(p, e, sim) {
     case 'servo': return `Er steht auf ${Math.round(st.ang ?? 90)} Grad.`;
     case 'ldr': case 'ntc': return small ? 'Es fließt kein Strom durch den Sensor.' : `Sein Widerstand beträgt gerade ${si(Math.abs(u / I), 'Ω')}.`;
     case 'tmp36': return `Er gibt ${V(v(1) - v(2))} aus.`;
+    case 'reed': return p.props.magnet ? `Der Magnet zieht die Zungen zusammen, er leitet${small ? '' : ` ${A(I)}`}.` : 'Ohne Magnet berühren sich die Zungen nicht.';
+    case 'pir': return !(v(0) - v(2) > 4.3) ? 'Er hat keinen Strom. Er braucht 4,5 bis 20 V.' : st.hi ? (p.props.move ? 'Er sieht Bewegung. Am Ausgang liegen 3,3 V.' : 'Niemand bewegt sich mehr. Der Ausgang bleibt noch kurz an.') : p.props.move ? 'Er macht gerade eine kurze Pause und meldet sich gleich wieder.' : 'Er sieht keine Bewegung. Am Ausgang liegen 0 V.';
+    case 'joystick': return `Am Ausgang X liegen ${V(v(2) - v(0))}, am Ausgang Y ${V(v(3) - v(0))}.${st.pressed || p.props.hold ? ' Der Knopf ist gedrückt.' : ''}`;
+    case 'solar': return small ? `Es fließt kein Strom. Im Leerlauf liegen ${V(u)} an.` : `Es liefert ${A(I)} bei ${V(u)}, das sind ${si(Math.abs(Q.P), 'W')}.`;
+    case 'hc595': { if (!st.pow) return 'Er hat keinen Strom. VCC und GND müssen angeschlossen sein.'; const an = 'ABCDEFGH'.split('').filter((_, k) => (st.q >> k) & 1).map((b) => `Q${b}`); return st.l[3] ? 'Die Ausgänge sind abgeschaltet, weil Pin 13 auf HIGH liegt.' : sim.t - (st.wechsel ?? -9) < 2.5 ? `Das Muster an den Ausgängen wechselt laufend. Zusammen liefert er ${A(Q.m[15])}.` : an.length ? `Eingeschaltet: ${an.join(', ')}. Zusammen liefert er ${A(Q.m[15])}.` : 'Alle acht Ausgänge stehen auf 0 V.'; }
+    case 'l293d': { if (!st.pow) return 'Die Logik hat keinen Strom. Pin 16 braucht 5 V, dazu GND.'; const T = [0, 1].map((h) => { const n = h ? '3 und 4' : '1 und 2', [a, b] = [st.a[2 * h], st.a[2 * h + 1]]; return !st.e[h] ? `Ausgang ${n} aus` : a === b ? `Ausgang ${n} gleich, ein Motor bremst` : `Ausgang ${2 * h + (a ? 1 : 2)} an Plus, ${2 * h + (a ? 2 : 1)} an GND`; }); return `${T.join('. ')}.`; }
     case 'sonar': return `Das Echo aus ${p.props.dist} cm braucht ${si((p.props.dist * 2) / 34300, 's')} hin und zurück.`;
     case 'fuse': return small ? '' : `Es fließen ${A(I)} von höchstens ${si(p.props.i, 'A')}.`;
     case 'trafo': return `An der ersten Spule liegen ${V(Q.Ur)}, an der zweiten kommen ${V(Q.U2r)} heraus.`;
