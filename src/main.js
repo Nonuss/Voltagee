@@ -16,9 +16,10 @@ import { TUTORIALS } from './tutorials/index.js';
 import { TITLES } from './lexikon/titles.js';
 import { initBook, showBook, tickBook } from './lexikon/view.js';
 import { initAgent, ausLink } from './ui/agent.js';
+import { initNachbau } from './ui/nachbau.js';
 
 const $ = (s) => document.querySelector(s), doc = document.documentElement;
-initStage($('#stage')); initFlow($('.flow')); initBar(); initShelf(); initSide(); initHud(); initCode($('.drawer')); initEmpty(); initBook($('.book')); initAgent($('.agent'));
+initStage($('#stage')); initFlow($('.flow')); initBar(); initShelf(); initSide(); initHud(); initCode($('.drawer')); initEmpty(); initBook($('.book')); initAgent($('#agent')); initNachbau($('#nachbauen'));
 
 // ---------- Ansichten über die Adresse ----------
 async function route() {
@@ -27,16 +28,16 @@ async function route() {
   if (h.startsWith('#/tutorial')) { history.replaceState(null, '', '#/bauen'); const id = h.split('/')[2]; openLibrary(TUTORIALS.some((t) => t.id === id) ? id : undefined); }
   if (h.startsWith('#/fehlersuche')) { history.replaceState(null, '', '#/bauen'); const id = h.split('/')[2]; openLibrary(RAETSEL.some((r) => r.id === id) ? id : 'fehlersuche'); }
   if (h.startsWith('#plan=')) { history.replaceState(null, '', '#/agent'); let t = h.slice(6); try { t = decodeURIComponent(t); } catch { /* dann bleibt der Text, wie er ist */ } ausLink(t); }
-  const m = location.hash.match(/^#\/(bauen|strom|nachschlagen|agent)(?:\/([\w-]+))?/), v = m ? m[1] : 'bauen';
-  doc.dataset.view = v; const book = v === 'nachschlagen', bank = v === 'bauen' || v === 'strom'; $('.bench').hidden = !bank; $('.book').hidden = !book; $('.agent').hidden = v !== 'agent'; $('.dock').hidden = !bank;
-  document.title = { bauen: 'Voltagee: Stromkreise bauen und den Strom sehen', strom: 'Strom sehen | Voltagee', nachschlagen: `${TITLES[m?.[2]] || 'Nachschlagen'} | Voltagee`, agent: 'Agentenmodus | Voltagee' }[v];
+  const m = location.hash.match(/^#\/(bauen|strom|nachschlagen|agent|nachbauen)(?:\/([\w-]+))?/), v = m ? m[1] : 'bauen';
+  doc.dataset.view = v; const book = v === 'nachschlagen', bank = v === 'bauen' || v === 'strom'; $('.bench').hidden = !bank; $('.book').hidden = !book; $('#agent').hidden = v !== 'agent'; $('#nachbauen').hidden = v !== 'nachbauen'; $('.dock').hidden = !bank;
+  document.title = { bauen: 'Voltagee: Stromkreise bauen und den Strom sehen', strom: 'Strom sehen | Voltagee', nachschlagen: `${TITLES[m?.[2]] || 'Nachschlagen'} | Voltagee`, agent: 'Agentenmodus | Voltagee', nachbauen: 'Echt nachbauen | Voltagee' }[v];
   $('meta[name=theme-color]').content = v === 'strom' ? '#0D1412' : v === 'bauen' ? '#D5DDD9' : '#F4F7F5';
   const ch = app.view !== v; app.view = v; if (ch) emit('view'); if (book) showBook(m[2]);
 }
 addEventListener('hashchange', route);
 
 addEventListener('keydown', (e) => {
-  if (e.defaultPrevented || e.target.closest?.('input, textarea, select, dialog')) return; if (app.view === 'nachschlagen' || app.view === 'agent') return;
+  if (e.defaultPrevented || e.target.closest?.('input, textarea, select, dialog')) return; if (['nachschlagen', 'agent', 'nachbauen'].includes(app.view)) return;
   const k = e.key.toLowerCase();
   if ((e.metaKey || e.ctrlKey) && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if ((e.metaKey || e.ctrlKey) && k === 'y') { e.preventDefault(); redo(); return; }

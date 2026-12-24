@@ -18,7 +18,7 @@
 <meta property="og:image" content="https://nonuss.github.io/Voltagee/teilen.jpg">
 <meta property="og:locale" content="de_AT">
 <meta name="twitter:card" content="summary_large_image">
-<script>try{var v=location.hash;document.documentElement.dataset.view=v.indexOf('#/strom')===0?'strom':v.indexOf('#/nachschlagen')===0?'nachschlagen':v.indexOf('#/agent')===0||v.indexOf('#plan=')===0?'agent':'bauen'}catch(e){}</script>
+<script>try{var v=location.hash;document.documentElement.dataset.view=v.indexOf('#/strom')===0?'strom':v.indexOf('#/nachschlagen')===0?'nachschlagen':v.indexOf('#/agent')===0||v.indexOf('#plan=')===0?'agent':v.indexOf('#/nachbauen')===0?'nachbauen':'bauen'}catch(e){}</script>
 <script type="module" src="/src/main.js"></script>
 </head>
 <body>
@@ -44,6 +44,7 @@
 </main>
 <main class="book" id="nachschlagen" hidden></main>
 <main class="agent" id="agent" hidden></main>
+<main class="agent nach" id="nachbauen" hidden></main>
 <nav class="dock" aria-label="Bereiche"></nav>
 <div class="toast" role="status" aria-live="polite" hidden></div>
 <dialog class="lib" aria-label="Projekte"></dialog>
