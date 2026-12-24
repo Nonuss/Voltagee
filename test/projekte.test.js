@@ -31,4 +31,11 @@ test('Nachleuchten: LED geht langsam aus', () => { const s = load('nachleuchten'
 test('Dämmerungsschalter', () => { const s = load('daemmerung'); s.go(0.3); assert.ok(mA(s, s.by('led')) < 0.05); set(s, s.by('ldr'), 'lux', 1); s.go(0.3); const m = mA(s, s.by('led')); assert.ok(m > 5 && m < 20, m); });
 test('Transformator halbiert die Spannung', () => { const s = load('transformator'); s.go(1); const e = s.e(s.by('lamp')), I = e.rms[0]; assert.ok(I > 0.17 && I < 0.21, I); });
 test('Startaufbau: genau der Vorwiderstand fehlt', () => { const c = startCircuit(), sim = new Sim(); sim.setCircuit(c); sim.setCode(c.code); sim.advance(0.3, 5000); const a = advise({ c, sim }).filter((x) => x.level === 'fehler'); assert.equal(a.length, 1); assert.match(a[0].title, /Vorwiderstand/); });
+test('Neue Projekte: Bewegung, Fenster, Richtung, Joystick, Solar', () => {
+  let s = load('ganglicht'); s.go(1); assert.ok(mA(s, s.by('led')) < 0.05); set(s, s.by('pir'), 'move', true); s.go(0.5); assert.ok(mA(s, s.by('led')) > 5); set(s, s.by('pir'), 'move', false); s.go(12); assert.ok(mA(s, s.by('led')) < 0.05);
+  s = load('fensterwaechter'); s.go(1); assert.ok(peak(s, s.by('buzzer'), 1) < 0.1); set(s, s.by('reed'), 'magnet', false); assert.ok(peak(s, s.by('buzzer'), 1) > 5);
+  s = load('motorrichtung'); const w = () => s.sim.st(s.by('motor').id).w; s.go(1.8); assert.ok(w() > 100); s.go(3); assert.ok(w() < -50, w());
+  s = load('joystickservo'); const g = () => s.sim.st(s.by('servo').id).ang; s.go(1.2); assert.ok(Math.abs(g() - 90) < 4, g()); set(s, s.by('joystick'), 'x', 1); s.go(1.2); assert.ok(g() > 176, g());
+  s = load('solarlicht'); s.go(1); assert.ok(s.sim.st(s.by('motor').id).w > 100 && mA(s, s.by('led')) > 5); set(s, s.by('solar'), 'sun', 200); s.go(4); assert.ok(Math.abs(s.sim.st(s.by('motor').id).w) < 1 && mA(s, s.by('led')) < 0.1); s.c.parts = s.c.parts.filter((p) => p.type !== 'motor'); s.sim.setCircuit(s.c); s.go(1); assert.ok(mA(s, s.by('led')) > 5);
+});
 void sims;

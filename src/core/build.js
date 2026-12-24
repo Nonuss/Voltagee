@@ -18,7 +18,7 @@ void loop() {
 
 export function makePart(type, x, y, props = {}, ends) {
   const s = SHAPE[type], p = { id: uid(type[0]), type, x, y, rot: 0, props: { ...defaults(type), ...props } };
-  if (s.kind === 'ends' || s.kind === 'leads') p.ends = (ends || s.def.map(([a, b]) => [x + a, y + b])).map((e) => [...e]);
+  if (s.kind === 'ends' || s.kind === 'leads') p.ends = (s.def ? s.def.map(([a, b], i) => ends?.[i] ?? [x + a, y + b]) : ends).map((e) => [...e]); // nicht genannte Kabel bleiben frei
   return p;
 }
 export class Builder {

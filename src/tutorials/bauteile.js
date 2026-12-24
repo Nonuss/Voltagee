@@ -89,4 +89,24 @@ export const BAUTEIL = {
     'Ein Solarmodul macht aus Licht Strom.',
     'Das Licht schlägt in jeder Zelle Elektronen los, die nur in eine Richtung weiterkommen. Jede Zelle bringt rund 0,5 V, zwölf in Reihe ergeben 6 V.',
     'Doppelt so viel Licht heißt doppelt so viel Strom. Im Zimmer ist es viel dunkler als in der Sonne, da reicht es kaum für eine LED.'] },
+  battery: { lex: 'spannung', text: [
+    'Eine Batterie treibt den Strom an.',
+    'In ihr läuft eine chemische Reaktion, die Elektronen am Minuspol sammelt und am Pluspol abzieht. Dieser Unterschied ist die Spannung. Jede AA-Zelle bringt 1,5 V, vier hintereinander ergeben 6 V.',
+    'Verbinde Plus und Minus nie direkt. Dann fließt so viel Strom, dass Kabel und Batterie heiß werden.'] },
+  slide: { lex: 'schalter', text: [
+    'Ein Schiebeschalter öffnet und schließt einen Stromkreis und bleibt in seiner Stellung.',
+    'Innen gleitet ein Stück Metall. Es verbindet den mittleren Anschluss entweder mit dem linken oder mit dem rechten.',
+    'Nimm immer die Mitte und eine Seite. Links und rechts sind nie miteinander verbunden.'] },
+  lamp: { lex: 'leistung', text: [
+    'Eine Glühlampe leuchtet, weil ein dünner Draht sehr heiß wird.',
+    'Der Strom zwängt sich durch Wolframdraht und erhitzt ihn auf über 2000 Grad. Kalt lässt der Draht viel mehr Strom durch als heiß, deshalb gibt es beim Einschalten einen kurzen Stoß.',
+    'Eine Richtung hat sie nicht. Achte auf die Spannung, für die sie gebaut ist. Bei zu viel brennt der Draht durch.'] },
+  npn: { lex: 'transistor', text: [
+    'Ein Transistor lässt einen kleinen Strom einen großen steuern.',
+    'Er hat drei Beine. Fließt etwas Strom von der Basis zum Emitter, öffnet sich der Weg vom Kollektor zum Emitter. Durch ihn fließt dann rund hundert Mal so viel.',
+    'Ab etwa 0,7 V an der Basis öffnet er. Davor gehört immer ein Widerstand, sonst fließt dort zu viel. Achte auf die Reihenfolge der Beine, sie ist je nach Typ verschieden.'] },
+  elko: { lex: 'kondensator', text: [
+    'Ein Elko speichert für kurze Zeit elektrische Ladung.',
+    'Innen sind zwei lange Folien aufgewickelt, die sich nicht berühren. Legst du eine Spannung an, sammeln sich auf der einen Elektronen, auf der anderen fehlen sie. Nimmst du die Spannung weg, bleibt der Unterschied, bis er sich über einen anderen Weg ausgleicht.',
+    'Er hat Plus und Minus. Der helle Streifen und das kurze Bein markieren Minus. Verkehrt angeschlossen wird er heiß und kann platzen.'] },
 };

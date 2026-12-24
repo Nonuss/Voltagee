@@ -73,6 +73,9 @@ export const WOERTER = [
   { w: 'attach()', t: ['attach'], x: 'Sagt, an welchem Pin der Servo hängt.' },
   { w: 'write()', t: ['write'], x: 'Schickt den Servo auf einen Winkel zwischen 0 und 180 Grad.' },
   { w: 'delayMicroseconds()', t: ['delayMicroseconds'], x: 'Wartet nur Millionstelsekunden, für ganz kurze Pausen.' },
+  { w: 'byte', t: ['byte'], x: 'Eine Variable für ganze Zahlen von 0 bis 255. Sie besteht aus genau acht Bits.' },
+  { w: '0b…', t: ['0b'], x: 'Danach folgt eine Zahl aus Nullen und Einsen. 0b101 ist dasselbe wie 5.' },
+  { w: 'abs()', t: ['abs'], x: 'Lässt das Minus weg. Aus -7 wird 7, aus 7 bleibt 7.' },
   { w: 'shiftOut()', t: ['shiftOut'], x: 'Schiebt eine Zahl Bit für Bit über eine Leitung hinaus. In die Klammer kommen der Datenpin, der Taktpin, die Reihenfolge und die Zahl.' },
   { w: 'shiftIn()', t: ['shiftIn'], x: 'Liest acht Bits nacheinander von einer Leitung und setzt sie zu einer Zahl zusammen.' },
   { w: 'MSBFIRST', t: ['MSBFIRST'], x: 'Das Bit mit dem größten Wert geht zuerst hinaus. Bei einer Zahl wie 0b10000000 ist das die Eins ganz links.' },
@@ -80,8 +83,8 @@ export const WOERTER = [
   { w: 'pulseIn()', t: ['pulseIn'], x: 'Stoppt, wie viele Mikrosekunden ein Pin auf HIGH bleibt. Die letzte Zahl ist die Zeit, nach der es aufgibt.' },
 ];
 
-const ZEICHEN = /\/\/.*|"[^"\n]*"|0x[\da-f]+|\d+(?:\.\d+)?|[A-Za-z_]\w*|==|!=|<=|>=|&&|\|\||<<|\+\+|--|\+=|-=|[^\s\w]/gi;
-export const zeichen = (code) => (code.match(ZEICHEN) || []).map((z) => (z.startsWith('//') ? '//' : z[0] === '"' ? '"' : z));
+const ZEICHEN = /\/\/.*|"[^"\n]*"|0x[\da-f]+|0b[01]+|\d+(?:\.\d+)?|[A-Za-z_]\w*|==|!=|<=|>=|&&|\|\||<<|\+\+|--|\+=|-=|[^\s\w]/gi;
+export const zeichen = (code) => (code.match(ZEICHEN) || []).map((z) => (z.startsWith('//') ? '//' : z[0] === '"' ? '"' : /^0b/i.test(z) ? '0b' : z));
 // Welche Einträge kommen in diesem Code vor? In der Reihenfolge, in der man sie liest
 export function woerterIn(code) {
   const L = []; for (const z of zeichen(code)) { const e = WOERTER.find((w) => w.t.includes(z)); if (e && !L.includes(e)) L.push(e); } return L;

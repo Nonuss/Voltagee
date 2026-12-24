@@ -6,6 +6,9 @@ import radar from './radar.js';
 import alarm from './alarm.js';
 import lueftung from './lueftung.js';
 import synth from './synth.js';
+import strom from './strom.js';
+import lichter from './lichter.js';
+import fahrwerk from './fahrwerk.js';
 
-export const TUTORIALS = [anfang, ampel, simon, synth, radar, lueftung, alarm];
+export const TUTORIALS = [strom, anfang, ampel, simon, lichter, synth, radar, fahrwerk, lueftung, alarm];
 export const tutorial = (id) => TUTORIALS.find((t) => t.id === id);

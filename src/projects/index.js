@@ -284,6 +284,44 @@ void loop() {
   }
 }`); } },
 
+  { id: 'ganglicht', group: 'sensor', title: 'Licht, wenn jemand kommt', text: 'Ein Bewegungsmelder bemerkt Menschen und schaltet das Licht für ein paar Sekunden ein.', lex: ['bewegungsmelder', 'digital', 'led'], tryit: 'Klick den Bewegungsmelder an und schalte „Jemand bewegt sich“ kurz ein. Wie lange bleibt das Licht danach an?', make() {
+    const k = kit('unten'); k.gnd(); k.v5(); k.P('Er sieht die Wärme von Menschen und Tieren. VCC an 5 V, GND an GND, der Ausgang an Pin 2.', 'pir', {}, [36, 6], '+u25', 'D2', '-u25'); k.led(14, 'weiss', 'D9', 150); k.G('a15');
+    return code(k, `
+const int MELDER = 2;
+const int LICHT = 9;
+
+void setup() {
+  pinMode(MELDER, INPUT);
+  pinMode(LICHT, OUTPUT);
+}
+
+void loop() {
+  if (digitalRead(MELDER) == HIGH) {   // Bewegung erkannt
+    digitalWrite(LICHT, HIGH);
+    delay(5000);                       // fünf Sekunden Licht
+  } else {
+    digitalWrite(LICHT, LOW);
+  }
+}`); } },
+  { id: 'fensterwaechter', group: 'sensor', title: 'Fensterwächter', text: 'Ein Magnet am Fenster hält den Kontakt geschlossen. Geht es auf, piept es.', lex: ['reed', 'pullup', 'summer'], tryit: 'Klick den Reedkontakt an und nimm den Magneten weg. Schaffst du es, dass der Summer erst nach zehn Sekunden piept?', make() {
+    const k = kit('unten'); k.gnd(); k.P('Zwei dünne Metallzungen im Glas. Der Magnet am Fenster zieht sie zusammen.', 'reed', { magnet: true }, 'c5', 'c11'); k.W('Pin 2 liest, ob der Kontakt geschlossen ist.', 'D2', 'a5', 'gruen'); k.G('a11', 'Geschlossen zieht der Kontakt Pin 2 auf 0 V.'); k.P('Ein aktiver Summer piept, sobald er Spannung bekommt.', 'buzzer', {}, 'e20', 'e23'); k.W('Pin 8 schaltet den Summer.', 'D8', 'a20', 'orange'); k.G('a23');
+    return code(k, `
+const int FENSTER = 2;
+const int SUMMER = 8;
+
+void setup() {
+  pinMode(FENSTER, INPUT_PULLUP);   // zu: 0 V, offen: 5 V
+  pinMode(SUMMER, OUTPUT);
+}
+
+void loop() {
+  if (digitalRead(FENSTER) == HIGH) {
+    digitalWrite(SUMMER, HIGH);     // Fenster ist offen
+    delay(200);
+    digitalWrite(SUMMER, LOW);
+    delay(200);
+  }
+}`); } },
   { id: 'servo', group: 'kraft', title: 'Servo mit Drehknopf', text: 'Der Servo fährt genau auf den Winkel, den du am Knopf einstellst.', lex: ['servo', 'poti'], tryit: 'Am Oszilloskop siehst du: Der Winkel steckt in der Länge des Impulses, 0,5 bis 2,4 Millisekunden.', make() {
     const k = kit('oben'); k.gnd(); k.v5(); k.P('Der Schleifer gibt eine Spannung zwischen 0 und 5 V vor.', 'pot', { r: 10000, pos: 0.5 }, 'f16'); k.G('j16'); k.V('j20'); k.W('A0 misst die Stellung.', 'A0', 'j18', 'blau'); k.P('Braun an GND, Rot an 5 V, Orange an Pin 9 für das Signal.', 'servo', {}, [38, -14], '-o24', '+o24', 'D9');
     return code(k, `
@@ -342,6 +380,55 @@ void loop() {
   delay(1500);
 }`); } },
 
+  { id: 'motorrichtung', group: 'kraft', title: 'Motor vor und zurück', text: 'Der Motortreiber L293D dreht den Strom um. Der Motor läuft einmal so herum und einmal andersherum.', lex: ['hbruecke', 'motor', 'pwm'], tryit: 'Sieh dir in der Stromansicht an, wie der Strom durch den Motor die Richtung wechselt.', make() {
+    const k = kit('unten'); k.gnd(); k.v5(); k.P('Er sitzt über dem Graben, die Kerbe zeigt nach links. Jeder Ausgang kann an Plus oder an GND liegen.', 'l293d', {}, 'f10'); k.W('Die Logik im Chip braucht 5 V.', '+u20', 'j10', 'rot'); k.V('a17', 'Auch der Strom für den Motor kommt hier von den 5 V.'); k.G('a13', 'Alle vier GND-Beine sind innen verbunden, eines genügt.');
+    k.W('Pin 9 kann PWM und bestimmt das Tempo.', 'D9', 'a10', 'gelb'); k.W('Pin 8 auf HIGH heißt vorwärts.', 'D8', 'a11', 'gruen'); k.W('Pin 7 auf HIGH heißt rückwärts.', 'D7', 'a16', 'blau'); k.P('Der Motor hängt zwischen zwei Ausgängen, nicht an GND.', 'motor', {}, [37, 2], 'c12', 'c15');
+    return code(k, `
+const int TEMPO = 9;
+const int VOR = 8;
+const int ZURUECK = 7;
+
+// tempo von -255 (zurück) über 0 (aus) bis 255 (vor)
+void motor(int tempo) {
+  digitalWrite(VOR, tempo > 0);
+  digitalWrite(ZURUECK, tempo < 0);
+  analogWrite(TEMPO, abs(tempo));
+}
+
+void setup() {
+  pinMode(TEMPO, OUTPUT);
+  pinMode(VOR, OUTPUT);
+  pinMode(ZURUECK, OUTPUT);
+}
+
+void loop() {
+  motor(255);
+  delay(2000);
+  motor(0);
+  delay(1000);
+  motor(-180);     // langsamer zurück
+  delay(2000);
+  motor(0);
+  delay(1000);
+}`); } },
+  { id: 'joystickservo', group: 'kraft', title: 'Servo mit Joystick', text: 'Du kippst den Joystick, der Servo fährt mit. So steuert man Roboterarme.', lex: ['joystick', 'servo', 'adc'], tryit: 'Zieh am Joystick und lass los. Bau dann eine Zeile ein, die den Servo beim Loslassen stehen lässt, statt in die Mitte zurückzufahren.', make() {
+    const k = kit('oben'); k.gnd(); k.v5(); k.P('Zwei Potentiometer und ein Taster in einem. Hier brauchst du nur die Richtung links und rechts, sie geht an A0.', 'joystick', {}, [37, 4], '-o21', '+o21', 'A0'); k.P('Braun an GND, Rot an 5 V, Orange an Pin 9 für das Signal.', 'servo', {}, [38, -14], '-o24', '+o24', 'D9');
+    return code(k, `
+#include <Servo.h>
+
+const int JOYSTICK = A0;
+Servo servo;
+
+void setup() {
+  servo.attach(9);
+}
+
+void loop() {
+  int wert = analogRead(JOYSTICK);              // 0 bis 1023
+  int winkel = map(wert, 0, 1023, 0, 180);
+  servo.write(winkel);
+  delay(20);
+}`); } },
   { id: 'erster-stromkreis', group: 'pur', title: 'Der erste Stromkreis', text: 'Batterie, Taster, Widerstand, LED. Mehr braucht es nicht.', lex: ['stromkreis', 'ohm', 'led'], tryit: 'Drück den Taster und schalte auf „Strom“. Dann tausche den Widerstand gegen 1 kΩ.', make() {
     const k = kit(); k.P('Rot kommt auf die rote Schiene, Schwarz auf die blaue.', 'battery', { v: 9, ri: 1.7 }, [-11, 14], '+u1', '-u1'); k.P('Er unterbricht den Stromkreis, bis du drückst.', 'button', {}, 'f7'); k.V('a7', 'Vom Pluspol zum Taster.'); k.P('9 V minus 2 V an der LED, geteilt durch 470 Ω: rund 15 mA.', 'resistor', { r: 470 }, 'b9', 'b14'); k.P('Das lange Bein (Plus) steckt beim Widerstand.', 'led', { color: 'rot' }, 'c14', 'c15'); k.G('a15'); return k.b; } },
   { id: 'reihe-parallel', group: 'pur', title: 'Reihe und parallel', text: 'Vier gleiche Lampen, zwei gleiche Batterien. Warum leuchten zwei heller?', lex: ['reihe', 'parallel'], tryit: 'Lösch oben eine Lampe, dann unten. Was passiert mit der zweiten?', make() {
@@ -363,6 +450,8 @@ void loop() {
   { id: 'gleichrichter', group: 'pur', title: 'Aus Wechsel wird Gleich', text: 'Vier Dioden drehen jede Halbwelle in dieselbe Richtung, der Elko glättet.', lex: ['diode', 'wechselspannung', 'kondensator'], tryit: 'Stell die Zeit auf Zeitlupe. Es leiten immer genau zwei Dioden.', make() {
     const k = kit(); k.P('Diese Spannung wechselt ständig die Richtung.', 'ac', { amp: 9, freq: 50 }, [-13, 4], 'e5', 'e15'); const D = (a, z, t) => k.P(t, 'diode', { model: '1N4007' }, a, z); D('c5', 'c10', 'Lässt die positive Halbwelle zu Plus durch.'); D('d15', 'd10', 'Lässt die negative Halbwelle zu Plus durch.'); D('b1', 'b5', 'Holt den Strom vom Minuspol zurück.'); D('b20', 'b15', 'Holt den Strom in der anderen Halbwelle zurück.');
     k.W('Plus sammelt sich hier.', 'a10', '+u9', 'rot'); k.G('a1', 'Minus auf die blaue Schiene.'); k.G('a20', 'Minus auf die blaue Schiene.'); k.P('Er füllt die Lücken zwischen den Halbwellen.', 'elko', { c: 470e-6, vmax: 25 }, 'c23', 'c24'); k.V('a23'); k.G('a24'); k.P('Vorwiderstand der LED.', 'resistor', { r: 470 }, 'b30', 'b26'); k.V('a30'); k.P('Sie leuchtet jetzt gleichmäßig.', 'led', { color: 'gruen' }, 'c26', 'c27'); k.G('a27'); return k.b; } },
+  { id: 'solarlicht', group: 'pur', title: 'Strom aus Licht', text: 'Ein kleines Solarmodul treibt eine LED und einen Motor an. Bei zu wenig Licht reicht es für keinen von beiden.', lex: ['solar', 'leistung', 'motor'], tryit: 'Klick das Solarmodul an und mach das Licht langsam dunkler. Bleibt der Motor stehen, geht auch die LED aus: Ein stehender Motor lässt den Strom fast ungebremst durch, und die Spannung bricht zusammen. Nimm ihn heraus, dann leuchtet die LED bei demselben Licht wieder.', make() {
+    const k = kit(); k.P('Zwölf Zellen in Reihe ergeben in der Sonne 6 V. Rot ist Plus, Schwarz ist Minus.', 'solar', { sun: 1000 }, [-11, 12], '+u1', '-u1'); k.P('Der Vorwiderstand begrenzt den Strom, sonst brennt die LED durch.', 'resistor', { r: 390 }, 'b10', 'b6'); k.V('a6', 'Plus vom Solarmodul.'); k.P('Das lange Bein (Plus) steckt in der Reihe des Widerstands, das kurze daneben.', 'led', { color: 'rot' }, 'c10', 'c11'); k.G('a11'); k.P('Er braucht viel mehr Strom als die LED.', 'motor', {}, [36, 6], '+u25', '-u25'); return k.b; } },
 ];
 export const project = (id) => PROJECTS.find((p) => p.id === id);
 // Erster Besuch: ein Aufbau, bei dem absichtlich der Vorwiderstand fehlt
