@@ -9,6 +9,7 @@ import { key } from '../core/geom.js';
 import { showGhost, ghostNow, fit, armed, updateParts } from './stage.js';
 import { icon } from './icons.js';
 import { titleOf } from '../lexikon/titles.js';
+import { raetselHtml, raetselAct, raetselZu } from './raetsel.js';
 import { tutHtml, tutAct, tutTick, grenze, gebaut, beendet } from './tutorial.js';
 
 let sock = new Map();
@@ -31,7 +32,7 @@ export function startGuide(id) {
 export function openProject(id) { const p = von(id), b = p.make(); open(b.c, p.title); app.guide = { id, p, full: b.c, steps: b.steps, at: b.steps.length, done: true }; location.hash = '#/bauen'; emit('guide'); }
 on('tut-phase', () => { emit('guide'); guideTick(true); });
 on('tut-start', (full) => { guideTick(true); fit(false, bounds(full)); });
-export function stopGuide() { if (app.guide?.tut) beendet(); app.guide = null; showGhost(null); emit('guide'); }
+export function stopGuide() { if (app.guide?.tut) beendet(); if (app.guide?.raetsel) raetselZu(); app.guide = null; showGhost(null); emit('guide'); }
 
 const hole = (n) => (/^[+-]/.test(n) ? `die ${n[0] === '+' ? 'rote' : 'blaue'} Schiene ${n[1] === 'o' ? 'oben' : 'unten'}` : `Loch ${n}`);
 function where(e, wire) { const h = sock.get(key(...e)); if (!h) return ''; if (h.strip) return hole(h.name); return wire ? `Pin ${h.name.replace(/^GND\d/, 'GND').replace(/^D/, '')}` : `Pin ${h.name.replace(/^D/, '')}`; }
@@ -39,7 +40,7 @@ function title(o) { if (isWire(o)) { const [a, b] = [where(o.a, 1), where(o.b, 1
 function legs(o) { if (isWire(o) || kindOf(o.type) === 'fixed') return ''; const n = PIN_NAMES[o.type]; const w = ends(o).map((e) => where(e)); if (!w.every(Boolean)) return ''; return n && !SYM.includes(o.type) ? w.map((x, i) => `<li><b>${n[i]}</b> ${x.replace(/^die/, 'in die').replace(/^Loch/, 'in Loch').replace(/^Pin/, 'an Pin')}</li>`).join('') : `<li>${w.map((x) => x.replace(/^die/, 'in die').replace(/^Loch/, 'in Loch')).join(' und ')}</li>`; }
 
 export function guideHtml() {
-  const g = app.guide, p = g.p; if (g.tut) { const s = g.phase === 'bauen' && g.at >= 0 && g.steps[g.at], o = s && byId(g.full, s.id), l = o && legs(o); return tutHtml(o ? `<div class="gs"><h3>${title(o)}</h3><p>${s.why}</p>${l ? `<ul>${l}</ul>` : ''}</div><div class="ia"><button class="btn pri" data-g="put">Einsetzen</button><button class="btn" data-g="all">Kapitel fertig aufbauen</button></div><p class="gn">Du kannst das Teil auch selbst an die markierte Stelle setzen.</p>` : ''); } const links = p.lex.map((l) => `<a href="#/nachschlagen/${l}">${titleOf(l)}</a>`).join('');
+  const g = app.guide, p = g.p; if (g.raetsel) return raetselHtml(); if (g.tut) { const s = g.phase === 'bauen' && g.at >= 0 && g.steps[g.at], o = s && byId(g.full, s.id), l = o && legs(o); return tutHtml(o ? `<div class="gs"><h3>${title(o)}</h3><p>${s.why}</p>${l ? `<ul>${l}</ul>` : ''}</div><div class="ia"><button class="btn pri" data-g="put">Einsetzen</button><button class="btn" data-g="all">Kapitel fertig aufbauen</button></div><p class="gn">Du kannst das Teil auch selbst an die markierte Stelle setzen.</p>` : ''); } const links = p.lex.map((l) => `<a href="#/nachschlagen/${l}">${titleOf(l)}</a>`).join('');
   if (g.done || g.at >= g.steps.length) return `<div class="gh"><h2>${p.title}</h2><button class="ib" data-g="stop" aria-label="Projekt schließen">${icon('x')}</button></div>${p.text ? `<p>${p.text}</p>` : ''}${p.tryit ? `<h3>Probier das aus</h3><p>${p.tryit}</p>` : ''}<div class="ia"><button class="btn pri" data-g="strom">${icon('lightning')}Strom ansehen</button><button class="btn" data-g="stop">Frei weiterbauen</button>${g.done ? '<button class="btn" data-g="again">Selbst nachbauen</button>' : ''}</div>${links ? `<h3>Zum Nachlesen</h3><div class="glinks">${links}</div>` : ''}`;
   if (g.at < 0) return ''; const s = g.steps[g.at], o = byId(g.full, s.id), l = legs(o);
   return `<div class="gh"><h2>${p.title}</h2><button class="ib" data-g="stop" aria-label="Anleitung beenden">${icon('x')}</button></div><div class="gs"><h3>${title(o)}</h3><p>${s.why}</p>${l ? `<ul>${l}</ul>` : ''}</div><div class="ia"><button class="btn pri" data-g="put">Einsetzen</button><button class="btn" data-g="all">Rest fertig bauen</button></div><p class="gn">Du kannst das Teil auch selbst an die markierte Stelle setzen.</p>`;
@@ -49,7 +50,7 @@ function put(c, o) { // ein geplantes Teil einbauen; was im Weg steckt, weicht
   if (block.size) remove(c, [...block]); (isWire(n) ? c.wires : c.parts).push(n); return n.id;
 }
 export function guideAct(e) {
-  const b = e.target.closest('[data-g]'), a = b?.dataset.g; if (!a) return; const g = app.guide; if (g.tut && tutAct(b)) return;
+  const b = e.target.closest('[data-g]'), a = b?.dataset.g; if (!a) return; const g = app.guide; if (g.tut && tutAct(b)) return; if (g.raetsel && raetselAct(b)) return;
   if (a === 'stop') return stopGuide(); if (a === 'strom') { location.hash = '#/strom'; return; } if (a === 'again') return startGuide(g.id);
   if (a === 'put' || a === 'all') { const st = state(); const todo = g.steps.slice(0, grenze(g)).filter((s, i) => !st[i]).slice(0, a === 'put' ? 1 : undefined); commit((c) => { for (const s of todo) put(c, byId(g.full, s.id)); }); select([]); guideTick(true); emit('built'); if (a === 'put') document.querySelector('.guide [data-g=put]')?.focus({ preventScroll: true }); }
 }

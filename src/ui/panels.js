@@ -19,6 +19,7 @@ import { lage } from './strom.js';
 import { Ruhe, Satz } from './ruhe.js';
 import { ramp, scale } from './flow.js';
 import { guideHtml, guideAct, guideTick, guideZiele } from './guide.js';
+import { raetselTick } from './raetsel.js';
 import { openLibrary } from './library.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -98,13 +99,14 @@ export function initSide() {
   on('sel circuit view', () => { inspector(true); }); on('circuit compiled', () => { stand++; }); on('circuit view compiled run', () => refresh(true)); on('gedreht', (g) => toast(`${g[0].type === 'led' ? 'Die LED' : 'Der Summer'} wurde passend gedreht. ${g[0].type === 'led' ? 'Das lange Bein' : 'Plus'} gehört zur Plusseite.`)); on('view guide', layout); on('sel', () => { if (app.sel.size && matchMedia('(max-width: 899px)').matches && app.view !== 'nachschlagen') document.documentElement.classList.add('has-sel'); else document.documentElement.classList.remove('has-sel'); });
   layout();
 }
+let stumm = false; // bei der Fehlersuche verrät der Helfer nichts
 function layout() {
-  const st = app.view === 'strom'; document.documentElement.classList.toggle('guiding', !!app.guide && app.view === 'bauen'); $('.lesen').hidden = !st; $('.adv').hidden = st || !!app.guide; $('.guide').hidden = st || !app.guide; if (st) lesen(); if (app.guide) $('.guide').innerHTML = guideHtml(); inspector(true);
+  const st = app.view === 'strom'; document.documentElement.classList.toggle('guiding', !!app.guide && app.view === 'bauen'); $('.lesen').hidden = !st; $('.adv').hidden = st || !!app.guide; $('.guide').hidden = st || !app.guide; if (st) lesen(); if (app.guide) $('.guide').innerHTML = guideHtml(); if (!app.guide?.raetsel !== !stumm) { stumm = !stumm; refresh(true); } inspector(true);
 }
 export function refresh(force) {
   if (app.view === 'nachschlagen' || app.view === 'agent') return; if (app.guide) { guideTick(); }
   if (uhr() < zeiger && !force) return; // nichts unter der Maus verschieben
-  list = ruhe.liste(advise(app), uhr(), stand); const s = JSON.stringify(list.map((x) => [x.id, x.level, x.title, x.text, x.fixes?.map((f) => f.label)])); werte(); if (s === sig) return; sig = s;
+  list = app.guide?.raetsel ? [] : ruhe.liste(advise(app), uhr(), stand); const s = JSON.stringify(list.map((x) => [x.id, x.level, x.title, x.text, x.fixes?.map((f) => f.label)])); werte(); if (s === sig) return; sig = s;
   const bad = list.some((x) => x.level === 'fehler'), warn = list.some((x) => x.level === 'warnung'), idle = !app.c.parts.length;
   noetig = bad || warn || idle; if (noetig) offen = false; klappen();
   $('.adv h2 span').textContent = idle ? 'So fängst du an' : bad ? 'Das fehlt noch' : warn ? 'Das solltest du ändern' : 'Funktioniert. Das passt dazu';
@@ -191,7 +193,7 @@ function lesenAct(e) {
 let rm = '';
 let lt = '';
 function lageZeigen() { const t = lage(app.sim), box = $('.lage'), s = app.view === 'strom' && app.running ? t : ''; if (s === lt) return; lt = s; box.textContent = s; box.hidden = !s; }
-export function tickSide() { live(); if (app.guide?.tut) guideZiele(); lageZeigen(); if (app.view === 'strom') { const t = si(scale.max, 'V', 2); if (t !== rm || !$('.rmax')?.textContent) { rm = t; const m = $('.rmax'); if (m) m.textContent = t; } const a = $('.acnote'); if (a) a.hidden = !alternating(app.sim); } }
+export function tickSide() { live(); if (app.guide?.tut) guideZiele(); if (app.guide?.raetsel) raetselTick(); lageZeigen(); if (app.view === 'strom') { const t = si(scale.max, 'V', 2); if (t !== rm || !$('.rmax')?.textContent) { rm = t; const m = $('.rmax'); if (m) m.textContent = t; } const a = $('.acnote'); if (a) a.hidden = !alternating(app.sim); } }
 
 // ---------- Leisten auf der Werkbank, Handy ----------
 export function sheet(n) { const d = document.documentElement; if (d.dataset.sheet === n || !n) delete d.dataset.sheet; else d.dataset.sheet = n; document.querySelectorAll('.dock button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.s === d.dataset.sheet)); if (n !== 'code' && drawer.open && matchMedia('(max-width: 899px)').matches) showTab('code', false); if (d.dataset.sheet === 'code' && !drawer.open) showTab('code', true); }

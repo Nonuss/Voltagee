@@ -1,7 +1,7 @@
 // Zeichnungen der Bauteile als SVG. Maße in Pixel, 20 px = 2,54 mm
 import { U, boardHoles, BOARD, ROWS, RAILS } from '../core/geom.js';
 import { SHAPE, terminals, bodyCenter, isStand, leadCurve } from '../core/terminals.js';
-import { UNO_PINS, ldrR } from '../core/elements.js';
+import { UNO_PINS, ldrR, lcdBild } from '../core/elements.js';
 import { si } from './catalog.js';
 
 export const WIRE = { rot: '#d5382c', schwarz: '#2a2f31', gelb: '#e6b422', gruen: '#2f9a55', blau: '#2c6fc4', orange: '#e27a24', weiss: '#e9ece8', violett: '#7f57b3', braun: '#7d5537', grau: '#8c9594' };
@@ -227,9 +227,9 @@ export function updatePart(g, p, el, st, sim) {
     case 'ldr': set(q(g, '.light'), 'opacity', r1(Math.min(0.8, Math.max(0, Math.log10(p.props.lux + 1) / 5)))); void ldrR; break;
     case 'ntc': case 'tmp36': set(q(g, '.warm'), 'opacity', r1(Math.min(0.85, Math.max(0, (p.props.temp - 25) / 80)))); break;
     case 'lcd': {
-      const L = sim.uno.lcd, ok = L && L.on && st.pow && lcdWired(p, sim); st.light = !!(ok && L.light);
-      set(q(g, '.glass'), 'fill', st.light ? '#b9e04a' : '#7f8f3e');
-      [0, 1].forEach((i) => { const t = q(g, `.l${i}`), s = ok ? (L.buf[i] || []).join('').padEnd(16) : ''; if (t.__s !== s) { t.__s = s; t.textContent = s.replace(/ /g, '\u00a0'); if (s) t.setAttribute('textLength', 500); } }); break;
+      const B = st.bild || lcdBild(p, sim);
+      set(q(g, '.glass'), 'fill', B.hell ? '#b9e04a' : '#7f8f3e');
+      [0, 1].forEach((i) => { const t = q(g, `.l${i}`), s = B.zeilen[i].trim() ? B.zeilen[i] : ''; if (t.__s !== s) { t.__s = s; t.textContent = s.replace(/ /g, '\u00a0'); if (s) t.setAttribute('textLength', 500); } }); break;
     }
     case 'lab': { const v = sim.volt(el.n[0]) - sim.volt(el.n[1]); const f = (x, d) => x.toFixed(d).replace('.', ','); const a = q(g, '.d1'), b = q(g, '.d2'); a.textContent = `${f(v, 2)} V`; b.textContent = `${f(Math.abs(m[0]), 3)} A${st.cc ? ' CC' : ''}`; break; }
     case 'ac': {
@@ -241,7 +241,6 @@ export function updatePart(g, p, el, st, sim) {
   }
   const bk = !!st.broken; if (g.__bk !== bk) { g.__bk = bk; g.classList.toggle('broken', bk); }
 }
-export function lcdWired(p, sim) { const c = sim.nl.partCt.get(p.id), u = sim.unoEl && sim.nl.partCt.get(sim.unoEl.part.id); const ix = (n) => UNO_PINS.findIndex((x) => x[0] === n); return !!u && c[2].net === u[ix('A4')].net && c[3].net === u[ix('A5')].net; }
 export function meterText(p, el, sim) {
   const f = (x) => { const a = Math.abs(x); return x.toFixed(a >= 100 ? 1 : a >= 10 ? 2 : 3).replace('.', ',').replace('-', '−'); };
   const st = el.st, k = 0.12; // Anzeige träge wie ein echtes Gerät

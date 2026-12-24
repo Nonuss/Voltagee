@@ -553,3 +553,13 @@ export function makeElement(part, n, st, env) {
     default: return null;
   }
 }
+
+// Hängt das Display mit SDA an A4 und SCL an A5?
+export function lcdWired(p, sim) { const c = sim.nl.partCt.get(p.id), u = sim.unoEl && sim.nl.partCt.get(sim.unoEl.part.id); const ix = (n) => UNO_PINS.findIndex((x) => x[0] === n); return !!u && c[2].net === u[ix('A4')].net && c[3].net === u[ix('A5')].net; }
+export const LCD_ADRESSE = 0x27;
+// Was das Display zeigt. Mit Strom, aber ohne Startbefehl leuchtet ein echtes und zeigt oben 16 volle Kästchen
+export function lcdBild(p, sim) {
+  const L = sim.uno.lcd, leer = ' '.repeat(16); if (!sim.st(p.id).pow) return { hell: false, zeilen: [leer, leer], start: false };
+  if (!L?.da || L.addr !== LCD_ADRESSE || !lcdWired(p, sim)) return { hell: L?.da === false && L.addr === LCD_ADRESSE && lcdWired(p, sim) ? L.light : true, zeilen: ['\u2588'.repeat(16), leer], start: false };
+  return { hell: L.light, zeilen: [0, 1].map((r) => (L.on ? (L.buf[r] || []).map((x) => (typeof x === 'number' ? String.fromCharCode(x) : x)).join('') : '').padEnd(16).slice(0, 16)), start: true };
+}

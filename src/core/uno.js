@@ -273,11 +273,11 @@ export class Uno {
   }
   newLCD(addr, cols, rows) {
     const rt = this;
-    const l = (this.lcd = { addr, cols, rows, on: false, light: false, x: 0, y: 0, buf: Array.from({ length: rows }, () => Array(cols).fill(' ')) });
+    const l = (this.lcd = { addr, cols, rows, on: false, light: true, da: false, x: 0, y: 0, buf: Array.from({ length: rows }, () => Array(cols).fill(' ')) });
     const put = (s) => { for (const c of s) { if (l.y < rows && l.x < cols) l.buf[l.y][l.x] = c; l.x++; } };
     return {
       // Die Zeiten sind am übersetzten Programm mit der echten Bibliothek gemessen. init() wartet dort über eine Sekunde.
-      *init() { rt.us += 1066000; yield; l.on = true; l.buf.forEach((r) => r.fill(' ')); l.x = l.y = 0; },
+      *init() { rt.us += 50000; yield; l.light = false; rt.us += 1016000; yield; l.on = l.da = true; l.buf.forEach((r) => r.fill(' ')); l.x = l.y = 0; },
       *display() { l.on = true; rt.us += 396; }, *noDisplay() { l.on = false; rt.us += 396; }, *noCursor() { rt.us += 396; }, *noBlink() { rt.us += 396; },
       *backlight() { l.light = true; rt.us += 60; }, *noBacklight() { l.light = false; rt.us += 60; }, *setBacklight(v) { l.light = !!v; rt.us += 60; },
       *clear() { l.buf.forEach((r) => r.fill(' ')); l.x = l.y = 0; rt.us += 2400; yield; }, *home() { l.x = l.y = 0; rt.us += 2400; yield; },

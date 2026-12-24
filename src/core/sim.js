@@ -1,6 +1,6 @@
 // Zeitschrittsimulation: Knotenanalyse, Newton, Trapezregel mit Fehlerkontrolle
 import { solveLinear } from './solver.js';
-import { makeElement, UNO_IO, UNO_IDX } from './elements.js';
+import { makeElement, UNO_IO, UNO_IDX, lcdBild } from './elements.js';
 import { buildNetlist } from './netlist.js';
 import { Uno } from './uno.js';
 
@@ -252,6 +252,7 @@ export class Sim {
     const w = this.wSum || 1;
     for (const e of this.els) for (let k = 0; k < e.sum.length; k++) { e.mean[k] = e.sum[k] / w; e.rms[k] = Math.sqrt(e.sq[k] / w); }
     for (let i = 0; i < this.vSum.length; i++) this.vMean[i] = this.vSum[i] / w;
+    for (const e of this.els) if (e.part.type === 'lcd') { e.st.bild = lcdBild(e.part, this); e.st.light = e.st.bild.hell; }
     if (!this.win || !this.qReady) this.publish();
     return this.wSum;
   }

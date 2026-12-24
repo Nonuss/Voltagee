@@ -9,6 +9,8 @@ import { initBar, initShelf, initSide, initHud, initEmpty, refresh, tickSide, to
 import { tickSound } from './ui/sound.js';
 import { openLibrary } from './ui/library.js';
 import { weiterNachLaden, tickTut } from './ui/tutorial.js';
+import { raetselNachLaden } from './ui/raetsel.js';
+import { RAETSEL } from './raetsel/index.js';
 import { startCircuit } from './projects/index.js';
 import { TUTORIALS } from './tutorials/index.js';
 import { TITLES } from './lexikon/titles.js';
@@ -23,6 +25,7 @@ async function route() {
   const h = location.hash;
   if (h.startsWith('#a=')) { try { const r = await unpackLink(h.slice(3)); history.replaceState(null, '', '#/bauen'); open(r.c, r.title); toast('Geteilter Aufbau geöffnet.'); } catch { history.replaceState(null, '', '#/bauen'); toast('Der Link ist beschädigt und lässt sich nicht öffnen.'); } }
   if (h.startsWith('#/tutorial')) { history.replaceState(null, '', '#/bauen'); const id = h.split('/')[2]; openLibrary(TUTORIALS.some((t) => t.id === id) ? id : undefined); }
+  if (h.startsWith('#/fehlersuche')) { history.replaceState(null, '', '#/bauen'); const id = h.split('/')[2]; openLibrary(RAETSEL.some((r) => r.id === id) ? id : 'fehlersuche'); }
   if (h.startsWith('#plan=')) { history.replaceState(null, '', '#/agent'); let t = h.slice(6); try { t = decodeURIComponent(t); } catch { /* dann bleibt der Text, wie er ist */ } ausLink(t); }
   const m = location.hash.match(/^#\/(bauen|strom|nachschlagen|agent)(?:\/([\w-]+))?/), v = m ? m[1] : 'bauen';
   doc.dataset.view = v; const book = v === 'nachschlagen', bank = v === 'bauen' || v === 'strom'; $('.bench').hidden = !bank; $('.book').hidden = !book; $('.agent').hidden = v !== 'agent'; $('.dock').hidden = !bank;
@@ -46,8 +49,20 @@ $('#stage').addEventListener('click', (e) => { void e; });
 on('fit', () => fit()); on('probe', (p) => probeAt(p.x, p.y, p.name));
 on('pick', (p) => $('#stage').classList.toggle('picking', !!p));
 
+// ---------- Bildschirmtastatur ----------
+// iOS vergrößert die Seite, sobald ein Feld mit kleiner Schrift angetippt wird. maximum-scale verhindert nur das, mit zwei Fingern lässt sich dort weiter zoomen.
+if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) $('meta[name=viewport]').content += ', maximum-scale=1';
+if (window.visualViewport && matchMedia('(pointer: coarse)').matches) {
+  const vv = visualViewport, sieh = () => {
+    const feld = document.activeElement?.matches?.('input, textarea') ? document.activeElement : null, an = !!feld?.closest('.drawer') && innerWidth < 900 && doc.clientHeight - vv.height * vv.scale > 150;
+    doc.classList.toggle('tippt', an); if (!an) { if (!feld && scrollY) scrollTo(0, 0); return; }
+    doc.style.setProperty('--frei', `${Math.round(vv.height)}px`); doc.style.setProperty('--oben', `${Math.round(vv.offsetTop)}px`);
+  };
+  for (const e of ['resize', 'scroll']) vv.addEventListener(e, sieh); document.addEventListener('focusout', () => setTimeout(sieh, 60));
+}
+
 // ---------- Start ----------
-if (!location.hash.startsWith('#a=')) { const s = loadSaved(); if (s && s.c.parts.length) open(s.c, s.title); else open(startCircuit(), 'Erste LED'); app.undo.length = 0; weiterNachLaden(); }
+if (!location.hash.startsWith('#a=')) { const s = loadSaved(); if (s && s.c.parts.length) open(s.c, s.title); else open(startCircuit(), 'Erste LED'); app.undo.length = 0; weiterNachLaden(); raetselNachLaden(); }
 route().then(() => { if (!app.c.parts.length && !app.undo.length) open(startCircuit()); });
 
 // ---------- Takt ----------

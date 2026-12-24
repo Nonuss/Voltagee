@@ -7,7 +7,7 @@ import { SHAPE } from '../core/terminals.js';
 import { lies, baue, anschluesse, schritte, teilNamens } from './plan.js';
 
 const rein = (s) => String(s).replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-export const lcdText = (sim) => { const l = sim.uno.lcd; return l ? l.buf.map((z) => (Array.isArray(z) ? z.map((x) => (typeof x === 'number' ? String.fromCharCode(x) : x)).join('') : String(z)).trimEnd()) : []; };
+export const lcdText = (sim) => (sim.els.find((e) => e.part.type === 'lcd')?.st.bild?.zeilen ?? []).map((z) => z.trimEnd());
 export const serText = (sim) => sim.uno.serial.map((x) => x.s).join('');
 const rund = (x, n = 3) => (Number.isFinite(x) && Math.abs(x) > 1e-6 ? +x.toPrecision(n) : 0);
 

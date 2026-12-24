@@ -37,3 +37,10 @@ test('Taster ohne Ruhepegel', () => { const b = new Builder(); b.board(); b.uno(
 test('Ideen lassen sich alle einbauen und laufen', () => {
   for (const s of ['uno', 'battery']) { const queue = [[bare(s), 0, s]], seen = new Set(); let n = 0; while (queue.length && n < 40) { const [c, depth, path] = queue.shift(), r = solve(c); assert.ok(!r.stuck, `${path}: ${r.log.join(' > ')}`); n++; if (depth > 1) continue; r.all.forEach((a, i) => a.fixes.filter((f) => f.run).forEach((f) => { const t = `${path}>${a.id}`; if (seen.has(t)) return; seen.add(t); const cc = structuredClone(c); advise({ c: cc, sim: r.sim }); f.run(cc); queue.push([cc, depth + 1, t]); void i; })); } }
 });
+test('Display ohne Start oder mit falscher Adresse: Kästchen wie in echt und ein passender Hinweis', async () => {
+  const { PROJECTS } = await import('../src/projects/index.js'), { Sim } = await import('../src/core/sim.js'), { advise } = await import('../src/advisor/index.js');
+  const lauf = (f) => { const c = PROJECTS.find((p) => p.id === 'thermometer').make().c, sim = new Sim(); c.code = f(c.code); sim.setCircuit(c); assert.equal(sim.setCode(c.code), null); for (let i = 0; i < 100; i++) sim.advance(0.02, 5000); const e = sim.els.find((x) => x.part.type === 'lcd'); return { b: e.st.bild, a: advise({ c, sim, codeError: null }).map((x) => x.id) }; };
+  let r = lauf((c) => c); assert.ok(r.b.start && r.b.hell && !r.a.some((x) => x.startsWith('lcd')));
+  r = lauf((c) => c.replace(/lcd\.init\(\);/, '')); assert.equal(r.b.zeilen[0], '\u2588'.repeat(16)); assert.ok(r.b.hell && r.a.includes('lcdstart'));
+  r = lauf((c) => c.replace('0x27', '0x3F')); assert.equal(r.b.zeilen[0], '\u2588'.repeat(16)); assert.ok(r.a.includes('lcdadr'));
+});

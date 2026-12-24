@@ -2,7 +2,7 @@
 import { Builder } from '../core/build.js';
 import { freeIn } from '../core/edit.js';
 
-function kit(uno, size = '400') { // uno: 'unten' (digitale Pins am Brett), 'oben' (analoge Pins am Brett) oder keiner
+export function kit(uno, size = '400') { // uno: 'unten' (digitale Pins am Brett), 'oben' (analoge Pins am Brett) oder keiner
   const b = new Builder(), n = (t) => b.note(t), side = (h) => (/^[f-j]/.test(h) ? 'o' : 'u');
   n('Darauf steckst du alles zusammen. Fünf Löcher nebeneinander sind innen verbunden.').board(size); if (uno) n('Er liefert die 5 V und führt später deinen Code aus.').uno(1, uno === 'unten' ? 23 : -25);
   const near = (h, sg) => { const [x, y] = b.at(h), site = `${b.b.id}/${sg}${side(h)}`, q = freeIn(b.c, site, [x, y]); return q; };
@@ -13,7 +13,7 @@ function kit(uno, size = '400') { // uno: 'unten' (digitale Pins am Brett), 'obe
     bridge: () => W('Verbindet die obere mit der unteren blauen Schiene.', '-o25', '-u25', 'schwarz'),
     led: (col, color, pin, r = 220, hole) => { P('Der Vorwiderstand begrenzt den Strom, sonst brennt die LED durch.', 'resistor', { r }, `b${col}`, `b${col - 4}`); const l = P('Das lange Bein (Plus) steckt in der Reihe des Widerstands, das kurze daneben.', 'led', { color }, `c${col}`, `c${col + 1}`); if (pin) W(`Pin ${String(pin).replace('D', '')} schaltet diese LED.`, pin, hole || `a${col - 4}`, 'gelb'); return l; } };
 }
-const code = (k, s) => { k.b.code(s.trim() + '\n'); return k.b; };
+export const code = (k, s) => { k.b.code(s.trim() + '\n'); return k.b; };
 
 export const GROUPS = [['start', 'Erste Schritte'], ['sensor', 'Tasten und Sensoren'], ['kraft', 'Bewegen und schalten'], ['pur', 'Ohne Arduino']];
 export const PROJECTS = [
