@@ -9,12 +9,12 @@ import { U, wireCurve } from '../core/geom.js';
 import { advise } from '../advisor/index.js';
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const KEY = 'voltagee:nachbau';
+const KEY = 'voltagee:nachbau', name = () => (app.guide?.raetsel ? '' : app.title); // Ein Rätsel heißt nach seinem Fehler, das passt hier nicht
 let root, plan = [], fertig = new Set(), marke = '';
 const $ = (s) => root.querySelector(s), $$ = (s) => [...root.querySelectorAll(s)];
 
 function bild(c) {
-  const b = bounds(c), m = 1.2, base = (p) => p.type === 'board' || p.type === 'uno', lie = (p) => kindOf(p.type) === 'ends' && !isStand(p.type), g = (o, s) => `<g${base(o) ? '' : ` data-o="${esc(o.id)}"`}>${s}</g>`, teile = (f) => c.parts.filter(f).map((p) => g(p, drawPart(p))).join('');
+  const b = bounds(c), m = 1.2, base = (p) => p.type === 'board' || p.type === 'uno', lie = (p) => kindOf(p.type) === 'ends' && !isStand(p.type), g = (o, s) => `<g${base(o) ? '' : ` data-o="${esc(o.id)}"`}>${s}</g>`, teile = (f) => c.parts.filter(f).map((p) => g(p, drawPart(p).replace('class="usb"', 'class="usb" opacity="0"'))).join('');
   return `<svg viewBox="${(b.x - m) * U} ${(b.y - m) * U} ${(b.w + 2 * m) * U} ${(b.h + 2 * m) * U}" role="img" aria-label="Bild des Aufbaus">${teile(base)}${teile((p) => !base(p) && lie(p))}${c.wires.map((w) => g(w, wireSvg(wireCurve(w), w.color))).join('')}${teile((p) => !base(p) && !lie(p))}</svg>`;
 }
 const gross = (s) => s[0].toUpperCase() + s.slice(1);
@@ -36,8 +36,8 @@ export function zeigeNachbau() {
   if (!echt.length) { root.innerHTML = `<div class="ain"><header><h1>Echt nachbauen</h1><p>Auf der Werkbank liegt noch nichts zum Nachbauen. Bau zuerst etwas oder öffne ein Projekt, dann findest du hier Einkaufsliste und Steckplan.</p></header><div class="ia"><a class="btn pri" href="#/bauen">Zur Werkbank</a></div></div>`; plan = []; return; }
   plan = steckplan(c, app.guide?.full ? app.guide.steps : []); for (const s of plan) s.ort = `${s.type || 'k'} ${s.punkte.map((p) => p.ort)}`; marke = plan.map((s) => s.ort).sort().join('|'); // Kennungen ändern sich beim Neuladen, Löcher nicht
   let alt = {}; try { alt = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* nichts gemerkt */ } fertig = new Set(alt.marke === marke ? plan.filter((s) => alt.fertig.includes(s.ort)).map((s) => s.id) : []);
-  const pr = programm(c, app.title), fehler = advise({ c, sim: app.sim, codeError: app.codeError }).filter((x) => x.level === 'fehler'), kl = klemmts(c);
-  root.innerHTML = `<div class="nin"><header><h1>Echt nachbauen</h1><p>${app.title ? `<strong>${esc(app.title)}</strong> mit echten Teilen, genau so wie auf deiner Werkbank.` : 'Dein Aufbau mit echten Teilen, genau so wie auf deiner Werkbank.'}</p><div class="ia nd"><button class="btn" data-n="druck">Drucken</button><a class="btn" href="#/bauen">Zur Werkbank</a></div></header>
+  const pr = programm(c, name()), fehler = advise({ c, sim: app.sim, codeError: app.codeError }).filter((x) => x.level === 'fehler'), kl = klemmts(c);
+  root.innerHTML = `<div class="nin"><header><h1>Echt nachbauen</h1><p>${name() ? `<strong>${esc(name())}</strong> mit echten Teilen, genau so wie auf deiner Werkbank.` : 'Dein Aufbau mit echten Teilen, genau so wie auf deiner Werkbank.'}</p><div class="ia nd"><button class="btn" data-n="druck">Drucken</button><a class="btn" href="#/bauen">Zur Werkbank</a></div></header>
   ${fehler.length || app.codeError ? `<section class="nwarn"><h2>Zuerst in Ordnung bringen</h2><p>Mit diesem Aufbau würde es auch in echt nicht gehen.</p><ul>${fehler.map((x) => `<li><strong>${x.title}</strong> ${x.text}</li>`).join('')}${app.codeError ? '<li><strong>Im Programm ist ein Fehler.</strong> Der Code auf der Werkbank zeigt dir die Stelle.</li>' : ''}</ul></section>` : ''}
   <section><h2>Das brauchst du</h2><ul class="nkauf">${einkauf(c).map((x) => `<li><span class="nz">${x.zahl}</span><div><strong>${esc(x.name)}</strong>${x.tipp ? `<p>${esc(x.tipp)}</p>` : ''}</div></li>`).join('')}</ul></section>
   <section><h2>So steckst du es</h2><p>Der Strom bleibt weg, bis alles steckt. Hak ab, was fertig ist, dann siehst du im Bild, was als Nächstes kommt.</p>
@@ -50,7 +50,7 @@ export function zeigeNachbau() {
 export function initNachbau(r) {
   root = r; r.addEventListener('change', (e) => { const s = e.target.closest('.nstep'); if (!s) return; e.target.checked ? fertig.add(s.dataset.s) : fertig.delete(s.dataset.s); merke(); zeigeStand(); });
   r.addEventListener('click', async (e) => {
-    const n = e.target.closest('[data-n]')?.dataset.n; if (!n) return; const pr = programm(app.c, app.title); if (n === 'druck') window.print();
+    const n = e.target.closest('[data-n]')?.dataset.n; if (!n) return; const pr = programm(app.c, name()); if (n === 'druck') window.print();
     if (n === 'ino') { const u = URL.createObjectURL(new Blob([pr.code], { type: 'text/plain' })); Object.assign(document.createElement('a'), { href: u, download: pr.datei }).click(); setTimeout(() => URL.revokeObjectURL(u), 1000); }
     if (n === 'kopie') { try { await navigator.clipboard.writeText(pr.code); toast('Code kopiert.'); } catch { toast('Dein Browser erlaubt das Kopieren nicht. Lade das Programm herunter.'); } }
   });

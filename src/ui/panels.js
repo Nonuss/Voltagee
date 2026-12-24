@@ -96,22 +96,26 @@ export function initSide() {
   $('.advlist').addEventListener('pointerover', (e) => { if (e.pointerType !== 'touch') hov(e); }); $('.advlist').addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') zeiger = uhr() + 4; }); $('.advlist').addEventListener('focusin', hov); $('.advlist').addEventListener('pointerleave', () => { zeiger = 0; aim([]); showGhost(null); });
   $('.ins').addEventListener('click', insClick); $('.ins').addEventListener('input', insInput); $('.ins').addEventListener('change', insInput);
   $('.guide').addEventListener('click', guideAct); $('.lesen').addEventListener('click', lesenAct); $('.lesen').addEventListener('change', lesenAct);
-  on('sel circuit view', () => { inspector(true); }); on('circuit compiled', () => { stand++; }); on('circuit view compiled run', () => refresh(true)); on('gedreht', (g) => toast(`${g[0].type === 'led' ? 'Die LED' : 'Der Summer'} wurde passend gedreht. ${g[0].type === 'led' ? 'Das lange Bein' : 'Plus'} gehört zur Plusseite.`)); on('view guide', layout); on('sel', () => { if (app.sel.size && matchMedia('(max-width: 899px)').matches && app.view !== 'nachschlagen') document.documentElement.classList.add('has-sel'); else document.documentElement.classList.remove('has-sel'); });
+  on('sel circuit view', () => { inspector(true); }); on('circuit compiled', () => { stand++; }); on('circuit view compiled run', () => refresh(true)); on('gedreht', (g) => toast(`${g[0].type === 'led' ? 'Die LED' : 'Der Summer'} wurde passend gedreht. ${g[0].type === 'led' ? 'Das lange Bein' : 'Plus'} gehört zur Plusseite.`)); on('view guide open', layout); on('open', () => showGhost(null)); on('sel', () => { if (app.sel.size && matchMedia('(max-width: 899px)').matches && app.view !== 'nachschlagen') document.documentElement.classList.add('has-sel'); else document.documentElement.classList.remove('has-sel'); });
   layout();
 }
 let stumm = false; // bei der Fehlersuche verrät der Helfer nichts
+// In einem Tutorial oder Projekt meldet sich der Helfer erst, wenn alles steckt, und nur bei einem Fehler. Vorher fehlt ja immer etwas
+const raet = () => { const g = app.guide; return !g || (!g.raetsel && (g.tut ? ['test', 'ende'].includes(g.phase) : g.done || g.at >= g.steps.length)); };
+const helfer = () => { $('.adv').hidden = app.view === 'strom' || !raet() || (!!app.guide && !schlimm); document.documentElement.classList.toggle('needs-help', schlimm && raet()); };
+let schlimm = false;
 function layout() {
-  const st = app.view === 'strom'; document.documentElement.classList.toggle('guiding', !!app.guide && app.view === 'bauen'); $('.lesen').hidden = !st; $('.adv').hidden = st || !!app.guide; $('.guide').hidden = st || !app.guide; if (st) lesen(); if (app.guide) $('.guide').innerHTML = guideHtml(); if (!app.guide?.raetsel !== !stumm) { stumm = !stumm; refresh(true); } inspector(true);
+  const st = app.view === 'strom'; document.documentElement.classList.toggle('guiding', !!app.guide && app.view === 'bauen'); $('.lesen').hidden = !st; $('.adv').hidden = true; helfer(); $('.guide').hidden = st || !app.guide; if (st) lesen(); if (app.guide) $('.guide').innerHTML = guideHtml(); if (!app.guide?.raetsel !== !stumm) { stumm = !stumm; refresh(true); } inspector(true);
 }
 export function refresh(force) {
   if (app.view === 'nachschlagen' || app.view === 'agent') return; if (app.guide) { guideTick(); }
   if (uhr() < zeiger && !force) return; // nichts unter der Maus verschieben
-  list = app.guide?.raetsel ? [] : ruhe.liste(advise(app), uhr(), stand); const s = JSON.stringify(list.map((x) => [x.id, x.level, x.title, x.text, x.fixes?.map((f) => f.label)])); werte(); if (s === sig) return; sig = s;
+  list = app.guide?.raetsel ? [] : ruhe.liste(advise(app).filter((x) => !app.guide?.tut || x.id !== 'pins') /* manches Teil bekommt seinen Code erst im nächsten Kapitel */, uhr(), stand); const s = JSON.stringify(list.map((x) => [x.id, x.level, x.title, x.text, x.fixes?.map((f) => f.label)])); werte(); if (s === sig) return helfer(); sig = s;
   const bad = list.some((x) => x.level === 'fehler'), warn = list.some((x) => x.level === 'warnung'), idle = !app.c.parts.length;
-  noetig = bad || warn || idle; if (noetig) offen = false; klappen();
+  schlimm = bad || warn; helfer(); noetig = bad || warn || idle; if (noetig) offen = false; klappen();
   $('.adv h2 span').textContent = idle ? 'So fängst du an' : bad ? 'Das fehlt noch' : warn ? 'Das solltest du ändern' : 'Funktioniert. Das passt dazu';
   $('.advlist').innerHTML = list.map((x) => `<article class="ad ${x.level}" data-adv="${esc(x.id)}"><h3>${icon(LV[x.level][0])}<span>${x.title}</span></h3><p>${x.text}</p><div class="fx">${(x.fixes || []).map((f, i) => `<button class="btn${i || x.level === 'idee' ? '' : ' pri'}" data-fix="${i}">${f.label}</button>`).join('')}${x.lex ? `<a href="#/nachschlagen/${x.lex}">Warum ist das so?</a>` : ''}</div></article>`).join('') || (idle ? '<p class="calm">Sobald etwas auf der Werkbank liegt, steht hier, was noch fehlt und wie du es mit einem Klick ergänzt.</p>' : '') || '<p class="calm">Alles in Ordnung. Schalte auf „Strom“ und sieh zu, was in der Schaltung passiert.</p>';
-  document.documentElement.classList.toggle('needs-help', bad || warn); emit('advice', list);
+  emit('advice', list);
 }
 export const adviceList = () => list;
 

@@ -36,7 +36,7 @@ export function raetselAct(b) {
 export function raetselTick() {
   const g = app.guide; if (!g?.raetsel || g.geloest) return; if (!beob || beob.sim !== app.sim) beob = new Beobachter(app.sim, {}); beob.ids = ids(); const n = beob.fertig.size;
   beob.tick(g.raetsel.soll); if (beob.fertig.size === n) return;
-  if (beob.fertig.size === g.raetsel.soll.length) { g.geloest = true; if (!g.gezeigt) { merke({ ok: [...new Set([...(lies().ok || []), g.id])] }); toast('Gefunden. Der Aufbau funktioniert.'); } }
+  if (beob.fertig.size === g.raetsel.soll.length) { g.geloest = true; if (!g.gezeigt) { merke({ ok: [...new Set([...(lies().ok || []), g.id])] }); if (app.view !== 'bauen') toast('Gefunden. Der Aufbau funktioniert.'); } }
   emit('guide');
 }
 on('open', () => { beob = null; });
