@@ -42,7 +42,7 @@ export const CATALOG = {
   trafo: { name: 'Transformator', cat: 'grund', lex: 'transformator', find: 'trafo', info: 'Zwei Spulen auf einem Eisenkern. Überträgt nur Wechselspannung, im Verhältnis der Windungen.', props: { ratio: 0.5 }, fields: [['ratio', 'Windungen', 'select', [[0.1, '10 : 1'], [0.2, '5 : 1'], [0.5, '2 : 1'], [1, '1 : 1'], [2, '1 : 2'], [5, '1 : 5']]]] },
   fuse: { name: 'Sicherung', cat: 'grund', lex: 'sicherung', find: 'fuse', info: 'Der dünne Draht schmilzt, wenn zu viel Strom fließt, und schützt den Rest.', props: { i: 0.5 }, fields: [['i', 'Nennstrom', 'select', [0.1, 0.2, 0.5, 1, 2, 3].map((v) => [v, si(v, 'A')])]], label: (p) => si(p.i, 'A') },
 
-  button: { name: 'Taster', cat: 'schalten', lex: 'taster', find: 'button knopf druckknopf', info: 'Leitet nur, solange du drückst. Die Beine links gehören zusammen, die rechts ebenso.', props: { hold: false }, fields: [['hold', 'Gedrückt halten', 'bool']] },
+  button: { name: 'Taster', cat: 'schalten', lex: 'taster', find: 'button knopf druckknopf', info: 'Leitet nur, solange du drückst. Die Beine links gehören zusammen, die rechts ebenso.', props: { hold: false }, fields: [['hold', 'Gedrückt halten', 'bool']], quick: 'hold' },
   slide: { name: 'Schiebeschalter', cat: 'schalten', lex: 'schalter', find: 'switch umschalter', info: 'Verbindet den mittleren Anschluss mit links oder rechts.', props: { on: false }, fields: [['on', 'Stellung rechts', 'bool']] },
   relay: { name: 'Relais 5 V', cat: 'schalten', lex: 'relais', find: 'relay', info: 'Eine Spule zieht einen Schalter an. Steuerseite und Lastseite sind elektrisch getrennt. Auf Adapterplatine fürs Steckbrett.', props: {} },
 

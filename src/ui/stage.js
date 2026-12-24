@@ -262,8 +262,11 @@ let quick;
 export function placeQuick() {
   if (!quick) return; const id = app.sel.size === 1 && [...app.sel][0], p = id && app.c.parts.find((q) => q.id === id), cat = p && CATALOG[p.type], f = cat?.quick && cat.fields.find((x) => x[0] === cat.quick);
   if (!f) { quick.hidden = true; quick.__id = null; return; }
-  const [k, lab, kind, [lo, hi, step]] = f;
-  if (quick.__id !== id) {
+  const [k, lab, kind, [lo, hi, step] = []] = f;
+  if (quick.__id !== id && kind === 'bool') {
+    quick.__id = id; quick.innerHTML = `<label class="qs">${lab}<input type="checkbox" class="sw"></label>`; const i = quick.querySelector('input');
+    quick.__sync = () => { const q = app.c.parts.find((x) => x.id === id); if (q) i.checked = !!q.props[k]; }; i.onchange = () => setProp(id, k, i.checked);
+  } else if (quick.__id !== id) {
     quick.__id = id; quick.innerHTML = `<label>${lab}<input type="range" min="0" max="1000" aria-label="${lab}"></label><output></output>`;
     const i = quick.querySelector('input'), out = quick.querySelector('output');
     const to = (v) => (kind === 'log' ? lo * (hi / lo) ** (v / 1000) : lo + ((hi - lo) * v) / 1000), from = (x) => (kind === 'log' ? (Math.log(x / lo) / Math.log(hi / lo)) * 1000 : ((x - lo) / (hi - lo)) * 1000);

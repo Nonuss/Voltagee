@@ -1,0 +1,68 @@
+// So erklären die Tutorials jedes Bauteil, wenn es zum ersten Mal vorkommt:
+// [was es ist, wie es funktioniert, worauf du achtest], dazu das bewegte Bild aus dem Nachschlagewerk
+export const BAUTEIL = {
+  uno: { lex: 'arduino', text: [
+    'Der Arduino ist ein kleiner Computer auf einer Platine. Der schwarze Chip führt dein Programm aus. Die Buchsen am Rand heißen Pins, über sie spricht der Chip mit deinen Teilen.',
+    'Ein Pin kann ein Ausgang sein. Dann legt der Chip dort 0 V oder 5 V an. Oder er ist ein Eingang, dann misst der Chip, was von außen kommt. Welche Rolle ein Pin spielt, bestimmst du im Programm.',
+    'GND ist der Minuspol. Es gibt ihn mehrfach, alle GND-Buchsen sind innen verbunden. Ein Pin soll höchstens 20 Milliampere liefern. Für eine LED reicht das, für einen Motor nicht.'] },
+  board: { lex: 'steckbrett', text: [
+    'Auf dem Steckbrett verbindest du Teile, ohne zu löten. Unter den Löchern liegen Metallfedern, die jedes Beinchen festhalten.',
+    'Eine Feder verbindet immer fünf Löcher nebeneinander, also a bis e oder f bis j mit derselben Nummer. Was in derselben Fünfergruppe steckt, ist verbunden, als wäre ein Kabel dazwischen. Die Schienen am Rand laufen über die ganze Länge und verteilen Plus und Minus.',
+    'Steck nie beide Beine eines Teils in dieselbe Fünfergruppe. Der Strom nimmt dann den Weg durch die Feder und lässt das Teil aus.'] },
+  led: { lex: 'led', text: [
+    'LED heißt Leuchtdiode. Sie leuchtet, sobald Strom durch sie fließt, und wird dabei kaum warm.',
+    'Innen sitzt ein winziger Kristall aus zwei Schichten. Der Strom kommt nur in einer Richtung hindurch, vom langen Bein (Plus) zum kurzen Bein (Minus). An der Grenze der Schichten geben die Elektronen Energie ab, und die siehst du als Licht.',
+    'Eine LED bremst den Strom nicht. Bei Rot steigt er ab etwa 2 V steil an, bei Blau ab etwa 3 V. Darum gehört immer ein Widerstand in denselben Stromkreis.'] },
+  resistor: { lex: 'widerstand', text: [
+    'Ein Widerstand bremst den Strom. Wie stark, steht in Ohm (Ω). 1 kΩ sind 1000 Ω.',
+    'Wie viel Strom fließt, kannst du ausrechnen: Spannung geteilt durch Widerstand. Eine rote LED braucht 2 von den 5 V, für den Widerstand bleiben 3 V. 3 V durch 220 Ω ergeben knapp 14 Milliampere. Gemessen ist es etwas weniger, weil auch der Pin ein wenig bremst.',
+    'Er hat keine Richtung, du kannst ihn beliebig herum einstecken. Die farbigen Ringe verraten den Wert: Rot, Rot, Braun bedeutet 220 Ω.'] },
+  button: { lex: 'taster', text: [
+    'Ein Taster ist eine Brücke für den Strom, die nur da ist, solange du drückst.',
+    'Er hat vier Beine, aber nur zwei Anschlüsse. Die beiden linken Beine sind innen immer verbunden, die beiden rechten auch. Beim Drücken legt sich ein Metallplättchen über beide Seiten.',
+    'Setz ihn über die Rinne in der Mitte des Steckbretts. Dann liegen die zwei Seiten sicher in getrennten Reihen.'] },
+  pot: { lex: 'poti', text: [
+    'Ein Potentiometer, kurz Poti, ist ein Drehknopf mit drei Beinen.',
+    'Zwischen den beiden äußeren Beinen liegt eine Bahn aus Widerstandsmaterial. Das eine Ende hängt an 5 V, das andere an GND. Das mittlere Bein ist mit einem Schleifer verbunden, der über die Bahn wandert. Steht er in der Mitte, kommt die halbe Spannung heraus, also 2,5 V.',
+    'Das mittlere Bein gehört an einen analogen Eingang. Vertauschst du die äußeren zwei, funktioniert alles, nur dreht der Knopf in die andere Richtung.'] },
+  ldr: { lex: 'ldr', text: [
+    'Ein Lichtsensor, kurz LDR, ist ein Widerstand, der sich mit der Helligkeit ändert.',
+    'Licht schlägt in seinem Material Elektronen los, die dann beim Leiten helfen. Je heller es ist, desto kleiner wird sein Widerstand. Im Dunkeln ist es oft über eine Million Ohm, in einem hellen Raum sind es nur noch einige Hundert bis wenige Tausend.',
+    'Der Arduino kann nur Spannungen messen, keine Widerstände. Darum kommt ein fester Widerstand dazu. Die beiden teilen sich die 5 V, und die Spannung dazwischen verrät die Helligkeit.'] },
+  piezo: { lex: 'summer', text: [
+    'Ein Piezo macht Töne. Er ist ein ganz einfacher Lautsprecher.',
+    'In ihm liegt eine dünne Scheibe, die sich verbiegt, sobald sich die Spannung ändert. Schaltest du den Pin 440 Mal in der Sekunde ein und aus, schwingt sie 440 Mal und stößt die Luft an. Das hörst du als Ton.',
+    'Mit Dauerstrom klickt er nur ein Mal. Er braucht den ständigen Wechsel, und den macht tone() für dich.'] },
+  buzzer: { lex: 'summer', text: [
+    'Ein aktiver Summer piept, sobald er Spannung bekommt.',
+    'Er hat eine kleine Schaltung eingebaut, die das schnelle Ein und Aus selbst erledigt. Du brauchst nur digitalWrite(), dafür kannst du die Tonhöhe nicht verändern.',
+    'Er hat Plus und Minus. Das Plus ist meist auf dem Gehäuse aufgedruckt.'] },
+  sonar: { lex: 'ultraschall', text: [
+    'Der Ultraschallsensor misst Abstände mit Schall, den du nicht hören kannst.',
+    'Eine der beiden Dosen ist ein Lautsprecher, die andere ein Mikrofon. Der Arduino gibt über TRIG den Startschuss. Danach hält der Sensor ECHO so lange auf 5 V, wie der Schall hin und zurück unterwegs war.',
+    'Er hört nur, was zurückkommt. Weiche Dinge wie Vorhänge schlucken den Schall, schräge Flächen lenken ihn weg.'] },
+  lcd: { lex: 'i2c', text: [
+    'Das Display zeigt zwei Zeilen mit je 16 Zeichen.',
+    'Auf der Rückseite sitzt ein kleiner Übersetzer. Über die Leitung SDA kommen die Zeichen Bit für Bit herein, SCL gibt den Takt dazu vor. So reichen zwei Datenleitungen, dazu kommen 5 V und GND.',
+    'Es merkt sich, was dasteht, bis du etwas anderes darüberschreibst. Für das Zählen gilt: Die erste Zeile hat die Nummer 0, das erste Zeichen auch.'] },
+  servo: { lex: 'servo', text: [
+    'Ein Servo ist ein Motor, der auf einen bestimmten Winkel fährt und dort bleibt.',
+    'Er bekommt 50 Mal in der Sekunde einen kurzen Puls. Die Länge des Pulses steht für den Winkel. Innen misst er mit einem Poti, wo sein Arm gerade steht, und dreht so lange, bis beides zusammenpasst.',
+    'Rot gehört an 5 V, Braun an GND und Orange an den Pin. Beim Anfahren zieht er viel Strom, für mehr als einen kleinen Servo ist deshalb ein eigenes Netzteil besser.'] },
+  tmp36: { lex: 'tmp36', text: [
+    'Der TMP36 ist ein Thermometer, das seine Messung als Spannung ausgibt.',
+    'Bei 0 Grad liefert er 0,5 V, mit jedem Grad kommen 10 Millivolt dazu. Bei 20 Grad sind das 0,7 V. Der Arduino misst diese Spannung und rechnet zurück.',
+    'Er sieht aus wie ein Transistor. Zeigt die flache Seite zu dir, ist links Plus, in der Mitte das Signal und rechts GND. Verkehrt herum wird er heiß.'] },
+  mosfet: { lex: 'mosfet', text: [
+    'Ein MOSFET ist ein Schalter, den du mit Spannung bedienst statt mit dem Finger.',
+    'Er hat drei Beine. Liegt am Gate 5 V an, öffnet sich innen ein Weg zwischen Drain und Source, und der große Strom kann fließen. Bei 0 V ist der Weg zu. In das Gate selbst fließt dabei fast nichts, deshalb schafft das auch ein schwacher Pin.',
+    'Von vorne gesehen ist die Reihenfolge Gate, Drain, Source. Source gehört an GND, der Motor hängt am Drain.'] },
+  diode: { lex: 'selbstinduktion', text: [
+    'Eine Diode ist ein Einbahnweg für den Strom.',
+    'Hier sitzt sie verkehrt herum neben dem Motor und tut im Betrieb nichts. Erst beim Abschalten wird sie wichtig: Die Spule im Motor treibt den Strom noch kurz weiter. Durch die Diode kann er im Kreis laufen, bis er abgeklungen ist.',
+    'Der Ring auf dem Gehäuse zeigt zu Plus. Andersherum wäre sie ein Kurzschluss.'] },
+  motor: { lex: 'motor', text: [
+    'Ein Motor macht aus Strom eine Drehung.',
+    'In ihm steckt eine Spule zwischen Magneten. Fließt Strom, wird die Spule selbst zum Magneten und stößt sich ab. Ein Umschalter auf der Achse wechselt im richtigen Moment die Richtung, dadurch dreht sie sich immer weiter.',
+    'Er braucht viel mehr Strom, als ein Pin liefern darf, beim Anlaufen besonders. Häng ihn nie direkt an einen Pin.'] },
+};

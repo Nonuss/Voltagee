@@ -5,6 +5,7 @@ import { DEFS, drawPart, WIRE } from '../parts/draw.js';
 import { makePart, emptyCircuit, DEFAULT_CODE } from '../core/build.js';
 import { byId, isWire, bounds, sanitize } from '../core/edit.js';
 import { SHAPE, terminals } from '../core/terminals.js';
+import { UNO_PINS } from '../core/elements.js';
 import { U, key } from '../core/geom.js';
 import { icon } from './icons.js';
 import { arm, armed, dragIn, disarm, zoomAt, fit, delSel, copySel, turnSel, flipSel, aim, showGhost, goTo, fieldText } from './stage.js';
@@ -123,16 +124,23 @@ const field = (p, f) => {
 function inspector(force) {
   const box = $('.ins'), ids = [...app.sel], o = ids.length === 1 && byId(app.c, ids[0]), edit = app.view === 'bauen'; const s = `${app.view}|${ids.join()}|${o ? JSON.stringify({ ...o, x: 0, y: 0, ends: 0, a: 0, b: 0, props: null }) : ''}`;
   if (!ids.length) { box.innerHTML = ''; insSig = ''; return; }
-  if (s === insSig) { if (force && o && !isWire(o)) (CATALOG[o.type].fields || []).forEach((f) => { const i = $(`#f-${f[0]}`, box); if (!i || i === document.activeElement) return; if (f[2] === 'range' || f[2] === 'log') { const [lo, hi] = f[3], v = o.props[f[0]]; i.value = f[2] === 'log' ? (Math.log(v / lo) / Math.log(hi / lo)) * 1000 : ((v - lo) / (hi - lo)) * 1000; i.previousElementSibling.querySelector('output').textContent = fieldText(f, v); } else if (f[2] === 'bool') i.checked = o.props[f[0]]; else if (f[2] === 'select') i.value = f[3].findIndex(([x]) => String(x) === String(o.props[f[0]])); }); live(); return; }
+  if (s === insSig) { if (force && o && !isWire(o)) (CATALOG[o.type].fields || []).forEach((f) => { const i = $(`#f-${f[0]}`, box); if (!i || i === document.activeElement) return; if (f[2] === 'range' || f[2] === 'log') { const [lo, hi] = f[3], v = o.props[f[0]]; i.value = f[2] === 'log' ? (Math.log(v / lo) / Math.log(hi / lo)) * 1000 : ((v - lo) / (hi - lo)) * 1000; i.previousElementSibling.querySelector('output').textContent = fieldText(f, v); } else if (f[2] === 'bool') i.checked = o.props[f[0]]; else if (f[2] === 'select') i.value = f[3].findIndex(([x]) => String(x) === String(o.props[f[0]])); }); gehalten(); live(); return; }
   insSig = s; const act = (a, i, l) => `<button class="btn sm" data-i="${a}">${icon(i)}${l}</button>`;
   if (!o) { box.innerHTML = `<div class="ih"><h2>Auswahl</h2><button class="ib" data-i="none" aria-label="Auswahl aufheben">${icon('x')}</button></div><p>Zieh die markierten Teile gemeinsam an einen anderen Platz.</p><div class="ia">${act('copy', 'copy-simple', 'Verdoppeln')}${act('del', 'trash', 'Löschen')}</div>`; return; }
   if (isWire(o)) { box.innerHTML = `<div class="ih"><h2>Kabel</h2><button class="ib" data-i="none" aria-label="Auswahl aufheben">${icon('x')}</button></div>${edit ? `<div class="cols" role="group" aria-label="Kabelfarbe">${Object.entries(WIRE).filter(([k]) => k !== 'braun' && k !== 'grau').map(([k, v]) => `<button data-col="${k}" style="--c:${v}" aria-label="${k.replace('ue', 'ü').replace('weiss', 'weiß')}" aria-pressed="${o.color === k}"></button>`).join('')}</div>` : ''}<dl class="live"></dl>${edit ? `<div class="ia">${o.bend ? act('unbend', 'path', 'Gerade ziehen') : ''}${act('del', 'trash', 'Löschen')}</div>` : ''}`; live(); return; }
   const c = CATALOG[o.type], sh = SHAPE[o.type];
-  box.innerHTML = `<div class="ih"><h2>${c.name}</h2><button class="ib" data-i="none" aria-label="Auswahl aufheben">${icon('x')}</button></div><p>${c.info} <a href="#/nachschlagen/${c.lex}">Nachschlagen</a></p>
-  ${c.fields ? `<div class="flds">${c.fields.map((f) => field(o, f)).join('')}</div>` : ''}${edit ? `<details class="rat" hidden${klapp.wert ? ' open' : ''}><summary><span></span>${icon('caret-down')}</summary><div class="rt"></div></details>` : ''}<p class="say" role="status"></p><dl class="live"></dl>
+  const pin = o.type === 'button' && tasterPin(o);
+  box.innerHTML = `<div class="ih"><h2>${c.name}${pin ? ` an ${pin}` : ''}</h2><button class="ib" data-i="none" aria-label="Auswahl aufheben">${icon('x')}</button></div><p>${c.info} <a href="#/nachschlagen/${c.lex}">Nachschlagen</a></p>
+  ${c.fields ? `<div class="flds">${c.fields.map((f) => field(o, f)).join('')}</div>` : ''}${o.type === 'button' ? '<div class="gehalten"></div>' : ''}${edit ? `<details class="rat" hidden${klapp.wert ? ' open' : ''}><summary><span></span>${icon('caret-down')}</summary><div class="rt"></div></details>` : ''}<p class="say" role="status"></p><dl class="live"></dl>
   ${edit ? `<div class="ia">${o.type === 'uno' ? act('code', 'code', 'Code öffnen') : ''}${sh.norot || o.type === 'board' ? '' : act('turn', 'arrow-clockwise', 'Drehen')}${sh.kind === 'ends' && !['resistor', 'coil', 'kerko', 'ldr', 'ntc', 'fuse', 'piezo'].includes(o.type) ? act('flip', 'caret-right', 'Umpolen') : ''}${o.type === 'uno' ? '' : act('copy', 'copy-simple', 'Verdoppeln')}${act('del', 'trash', 'Löschen')}</div>` : ''}`;
   const rat = $('.rat', box); if (rat) rat.ontoggle = () => { if (klapp.wert !== rat.open) { klapp.wert = rat.open; merken(); } };
-  werte(); live();
+  gehalten(); werte(); live();
+}
+// Pin, an dem ein Taster hängt, damit man mehrere auseinanderhält
+function tasterPin(o) { const { nl } = app.sim, u = app.c.parts.find((p) => p.type === 'uno'); if (!nl || !u) return ''; const s = new Set(terminals(o).map((t) => nl.netAt(...t))), k = UNO_PINS.findIndex(([n, x, y]) => /^[DA]\d+$/.test(n) && s.has(nl.netAt(u.x + x, u.y + y))); return k < 0 ? '' : `Pin ${UNO_PINS[k][0].replace(/^D/, '')}`; }
+function gehalten() {
+  const box = $('.gehalten'); if (!box) return; const L = app.c.parts.filter((p) => p.type === 'button' && p.props.hold && !app.sel.has(p.id)), t = L.map(tasterPin).filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' und $1').replace(/ (und|,) Pin /g, ' $1 ').replace(/, Pin /g, ', ');
+  const h = L.length ? `<p>Du hältst auch ${t ? `${L.length > 1 ? 'die Taster' : 'den Taster'} an ${t}` : 'noch andere Taster'} gedrückt.</p><button class="btn sm" data-i="los">Alle loslassen</button>` : ''; if (box.__h !== h) { box.__h = h; box.innerHTML = h; }
 }
 const wechselt = (o) => (['led', 'rgb', 'seg7', 'lamp'].includes(o.type) ? 'Geht ständig an und aus. Eingeschaltet gilt:' : 'Der Strom wechselt ständig. Wenn er fließt, gilt:');
 export function live() {
@@ -152,6 +160,7 @@ function insClick(e) {
   if (b.dataset.col) { commit((c) => { byId(c, id).color = b.dataset.col; }); insSig = ''; inspector(); }
   if (a === 'none') select([]); if (a === 'del') delSel(); if (a === 'copy') copySel(); if (a === 'turn') turnSel(); if (a === 'flip') flipSel(); if (a === 'code') showTab('code'); if (a === 'unbend') commit((c) => { delete byId(c, id).bend; });
   if (a === 'heal') { heal(id); }
+  if (a === 'los') commit((c) => { for (const p of c.parts) if (p.type === 'button') p.props.hold = false; });
   if (a === 'wert') { const f = $('.ins .rat').__w?.fix; if (!f) return; let ids; commit((c) => { ids = f.run(c); }); for (const x of f.heal || []) app.sim.states.delete(x); if (f.heal) changed(); insSig = ''; select(byId(app.c, id) ? [id] : ids); inspector(); refresh(true); emit('built'); toast('Eingesetzt'); }
 }
 export function heal(id) { stand++; app.sim.states.delete(id); changed(); insSig = ''; inspector(); refresh(true); }

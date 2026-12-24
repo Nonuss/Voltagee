@@ -1,0 +1,90 @@
+// Das Wörterbuch der Tutorials: jedes Wort und jedes Zeichen, das im Code vorkommt.
+// t sind die Zeichenfolgen, an denen es erkannt wird. test/tutorials.test.js prüft, dass nichts fehlt.
+export const WOERTER = [
+  { w: 'void setup()', t: ['setup'], x: 'Läuft genau ein Mal, gleich nach dem Einschalten oder nach einem Druck auf Reset. Hier bereitest du alles vor.' },
+  { w: 'void loop()', t: ['loop'], x: 'Läuft nach setup() immer wieder von vorne, solange der Arduino Strom hat. „Loop“ ist das englische Wort für Schleife.' },
+  { w: '{ }', t: ['{', '}'], x: 'Geschwungene Klammern halten zusammen, was zusammengehört. Zu jeder offenen gehört eine geschlossene.' },
+  { w: '( )', t: ['(', ')', ','], x: 'In den runden Klammern stehen die Angaben, die ein Befehl braucht. Mehrere trennst du mit einem Beistrich.' },
+  { w: ';', t: [';'], x: 'Der Strichpunkt beendet einen Befehl. Fehlt er, meldet der Übersetzer einen Fehler, oft erst in der Zeile danach.' },
+  { w: '//', t: ['//'], x: 'Ein Kommentar. Alles bis zum Zeilenende ist eine Notiz für Menschen, der Arduino überspringt es.' },
+  { w: 'pinMode()', t: ['pinMode'], x: 'Legt fest, ob ein Pin etwas ausgibt oder etwas liest. In die Klammer kommen der Pin und seine Rolle.' },
+  { w: 'OUTPUT', t: ['OUTPUT'], x: 'Der Pin ist ein Ausgang. Er kann 0 V oder 5 V anlegen.' },
+  { w: 'INPUT', t: ['INPUT'], x: 'Der Pin ist ein Eingang. Er misst nur und gibt nichts aus.' },
+  { w: 'INPUT_PULLUP', t: ['INPUT_PULLUP'], x: 'Der Pin ist ein Eingang und hängt innen über einen Widerstand an 5 V. Ohne Verbindung nach außen liest er deshalb sicher HIGH.' },
+  { w: 'digitalWrite()', t: ['digitalWrite'], x: 'Schaltet einen Ausgang ein oder aus. In die Klammer kommen der Pin und HIGH oder LOW. Der Pin bleibt so, bis du ihn wieder änderst.' },
+  { w: 'digitalRead()', t: ['digitalRead'], x: 'Schaut nach, ob an einem Eingang gerade 5 V oder 0 V liegen, und liefert HIGH oder LOW.' },
+  { w: 'HIGH und LOW', t: ['HIGH', 'LOW'], x: 'HIGH heißt hoch und bedeutet am Uno 5 V. LOW heißt niedrig und bedeutet 0 V.' },
+  { w: 'delay()', t: ['delay'], x: 'Wartet so viele Millisekunden, wie in der Klammer stehen. 1000 sind eine Sekunde. Währenddessen macht das Programm nichts anderes.' },
+  { w: 'int', t: ['int'], x: 'Eine ganze Zahl ohne Komma. Beim Uno reicht sie von −32 768 bis 32 767.' },
+  { w: 'const', t: ['const'], x: 'Der Wert bleibt für immer gleich. Versuchst du ihn zu ändern, meldet sich der Übersetzer.' },
+  { w: '=', t: ['='], x: 'Speichert den Wert von rechts in der Variablen links. Es ist ein Auftrag und keine Frage.' },
+  { w: 'bool', t: ['bool'], x: 'Eine Variable, die nur zwei Werte kennt: true und false.' },
+  { w: 'true und false', t: ['true', 'false'], x: 'Wahr und falsch. true zählt gleich viel wie HIGH, false gleich viel wie LOW.' },
+  { w: 'if', t: ['if'], x: 'Heißt „wenn“. Der Block danach läuft nur, wenn die Bedingung in der Klammer stimmt.' },
+  { w: 'else', t: ['else'], x: 'Heißt „sonst“. Dieser Block läuft, wenn die Bedingung bei if nicht gestimmt hat.' },
+  { w: '==', t: ['=='], x: 'Fragt, ob beide Seiten gleich sind. Ein einzelnes = würde speichern statt vergleichen, das ist der häufigste Fehler am Anfang.' },
+  { w: '!=', t: ['!='], x: 'Fragt, ob die beiden Seiten verschieden sind.' },
+  { w: '< und >', t: ['<', '>'], x: 'Kleiner und größer. Die Spitze zeigt immer zur kleineren Seite.' },
+  { w: '<= und >=', t: ['<=', '>='], x: 'Kleiner oder gleich und größer oder gleich.' },
+  { w: '&&', t: ['&&'], x: 'Heißt „und“. Es müssen beide Seiten stimmen.' },
+  { w: '||', t: ['||'], x: 'Heißt „oder“. Es genügt, wenn eine Seite stimmt.' },
+  { w: '!', t: ['!'], x: 'Heißt „nicht“ und dreht einen Wert um. Aus true wird false und umgekehrt.' },
+  { w: '+ und −', t: ['+', '-'], x: 'Plus und Minus wie in Mathematik. Zwischen Texten hängt das Plus sie aneinander.' },
+  { w: '* und /', t: ['*', '/'], x: 'Mal und geteilt. Sind beide Zahlen ganz, fällt beim Teilen alles nach dem Komma weg: 7 / 2 ergibt 3.' },
+  { w: '%', t: ['%'], x: 'Liefert den Rest beim Teilen. 7 % 4 ergibt 3. So bleibt eine Zahl in einem festen Bereich oder du findest heraus, ob sie gerade ist.' },
+  { w: '++', t: ['++'], x: 'Macht eine Variable um eins größer. i++ ist die Kurzform von i = i + 1.' },
+  { w: '+= und -=', t: ['+=', '-='], x: 'Zählt etwas dazu oder zieht etwas ab. winkel += 3 ist die Kurzform von winkel = winkel + 3.' },
+  { w: 'for', t: ['for'], x: 'Wiederholt einen Block. In der Klammer stehen drei Dinge: der Anfang, wie lange es weitergeht und was nach jeder Runde passiert.' },
+  { w: 'while', t: ['while'], x: 'Heißt „solange“. Der Block läuft immer wieder, bis die Bedingung nicht mehr stimmt.' },
+  { w: '[ ]', t: ['[', ']'], x: 'Eckige Klammern gehören zu Listen. Bei LEDS[2] bekommst du den dritten Eintrag, denn gezählt wird ab 0.' },
+  { w: 'void', t: ['void'], x: 'Kündigt einen eigenen Befehl an, der etwas tut, aber kein Ergebnis zurückgibt. „Void“ heißt leer.' },
+  { w: 'return', t: ['return'], x: 'Beendet den eigenen Befehl sofort und gibt den Wert dahinter als Ergebnis zurück.' },
+  { w: 'Serial.begin()', t: ['begin'], x: 'Öffnet die Verbindung zum Computer. 9600 ist das Tempo in Bits pro Sekunde, beide Seiten müssen dasselbe verwenden.' },
+  { w: 'Serial', t: ['Serial'], x: 'Die Verbindung zum Computer über das USB-Kabel. Was du hineinschreibst, erscheint im seriellen Monitor.' },
+  { w: 'print() und println()', t: ['print', 'println'], x: 'Schreiben einen Text oder eine Zahl. println() beginnt danach eine neue Zeile, print() bleibt in derselben.' },
+  { w: '" "', t: ['"'], x: 'Zwischen Anführungszeichen steht Text. Er wird genau so ausgegeben, wie er dasteht.' },
+  { w: '.', t: ['.'], x: 'Der Punkt sagt, wem der Befehl gehört. lcd.print() schreibt auf das Display, Serial.print() an den Computer.' },
+  { w: 'analogRead()', t: ['analogRead'], x: 'Misst die Spannung an einem analogen Eingang. 0 V ergeben 0, 5 V ergeben 1023.' },
+  { w: 'A0 bis A5', t: ['A0', 'A1', 'A2', 'A3'], x: 'Die analogen Eingänge. Nur sie können Spannungen zwischen 0 und 5 V genau messen.' },
+  { w: 'analogWrite()', t: ['analogWrite'], x: 'Schaltet einen Pin sehr schnell ein und aus. Die Zahl von 0 bis 255 sagt, wie groß der Anteil „ein“ ist. Geht nur an 3, 5, 6, 9, 10 und 11.' },
+  { w: 'map()', t: ['map'], x: 'Rechnet eine Zahl von einem Bereich in einen anderen um. In der Klammer: der Wert, alter Anfang, altes Ende, neuer Anfang, neues Ende.' },
+  { w: 'constrain()', t: ['constrain'], x: 'Hält eine Zahl zwischen einem kleinsten und einem größten Wert fest.' },
+  { w: 'min() und max()', t: ['min', 'max'], x: 'Liefern die kleinere oder die größere von zwei Zahlen.' },
+  { w: 'millis()', t: ['millis'], x: 'Die Stoppuhr des Arduino: Wie viele Millisekunden läuft das Programm schon?' },
+  { w: 'micros()', t: ['micros'], x: 'Wie millis(), aber in Mikrosekunden, also Millionstelsekunden.' },
+  { w: 'unsigned', t: ['unsigned'], x: 'Heißt „ohne Vorzeichen“. Die Zahl ist nie negativ, dafür reicht sie doppelt so weit hinauf.' },
+  { w: 'long', t: ['long'], x: 'Eine ganze Zahl mit viel mehr Platz, bis über zwei Milliarden. Für Zeiten ist ein int zu klein.' },
+  { w: 'float', t: ['float'], x: 'Eine Zahl mit Komma. Im Code schreibst du statt des Kommas einen Punkt, zum Beispiel 21.5.' },
+  { w: 'String', t: ['String'], x: 'Eine Variable für Text. String(zahl) macht aus einer Zahl einen Text.' },
+  { w: 'length()', t: ['length'], x: 'Sagt, wie viele Zeichen ein Text hat.' },
+  { w: 'tone()', t: ['tone'], x: 'Startet einen Ton. In die Klammer kommen der Pin und die Schwingungen pro Sekunde. Ein Pin kann immer nur einen Ton spielen.' },
+  { w: 'noTone()', t: ['noTone'], x: 'Beendet den Ton an diesem Pin.' },
+  { w: 'random()', t: ['random'], x: 'Liefert eine Zufallszahl. random(4) ergibt 0, 1, 2 oder 3, die 4 selbst kommt nie vor.' },
+  { w: 'randomSeed()', t: ['randomSeed'], x: 'Gibt dem Zufall einen Startwert. Bei gleichem Startwert kommt immer dieselbe Zahlenreihe.' },
+  { w: '<<', t: ['<<'], x: 'Verschiebt die Bits einer Zahl nach links. Jeder Schritt verdoppelt sie: 1 << 3 ergibt 8.' },
+  { w: '? :', t: ['?', ':'], x: 'Ein kurzes if mit else. Stimmt die Frage vor dem ?, gilt der Wert vor dem Doppelpunkt, sonst der danach.' },
+  { w: 'switch, case und break', t: ['switch', 'case', 'break'], x: 'switch springt zu dem case, der zum Wert in der Klammer passt. break beendet ihn, sonst liefe der nächste gleich mit.' },
+  { w: '#include', t: ['#', 'include', 'h'], x: 'Holt eine Bibliothek dazu, also fertigen Code, den andere geschrieben haben.' },
+  { w: 'LiquidCrystal_I2C', t: ['LiquidCrystal_I2C'], x: 'Die Bibliothek für das Display. In der Klammer stehen seine Adresse, 16 Zeichen und 2 Zeilen. In der Arduino IDE musst du sie ein Mal im Bibliotheksverwalter installieren.' },
+  { w: 'lcd.init()', t: ['init'], x: 'Weckt das Display auf und löscht es. Das dauert rund eine Sekunde.' },
+  { w: 'lcd.backlight()', t: ['backlight'], x: 'Schaltet das Licht hinter der Schrift ein.' },
+  { w: 'lcd.setCursor()', t: ['setCursor'], x: 'Bestimmt, wo der nächste Text beginnt. Zuerst die Stelle in der Zeile, dann die Zeile, beide ab 0 gezählt.' },
+  { w: 'Servo', t: ['Servo'], x: 'Die Bibliothek für Servos. Servo arm; legt einen Servo mit dem Namen arm an.' },
+  { w: 'attach()', t: ['attach'], x: 'Sagt, an welchem Pin der Servo hängt.' },
+  { w: 'write()', t: ['write'], x: 'Schickt den Servo auf einen Winkel zwischen 0 und 180 Grad.' },
+  { w: 'delayMicroseconds()', t: ['delayMicroseconds'], x: 'Wartet nur Millionstelsekunden, für ganz kurze Pausen.' },
+  { w: 'pulseIn()', t: ['pulseIn'], x: 'Stoppt, wie viele Mikrosekunden ein Pin auf HIGH bleibt. Die letzte Zahl ist die Zeit, nach der es aufgibt.' },
+];
+
+const ZEICHEN = /\/\/.*|"[^"\n]*"|0x[\da-f]+|\d+(?:\.\d+)?|[A-Za-z_]\w*|==|!=|<=|>=|&&|\|\||<<|\+\+|--|\+=|-=|[^\s\w]/gi;
+export const zeichen = (code) => (code.match(ZEICHEN) || []).map((z) => (z.startsWith('//') ? '//' : z[0] === '"' ? '"' : z));
+// Welche Einträge kommen in diesem Code vor? In der Reihenfolge, in der man sie liest
+export function woerterIn(code) {
+  const L = []; for (const z of zeichen(code)) { const e = WOERTER.find((w) => w.t.includes(z)); if (e && !L.includes(e)) L.push(e); } return L;
+}
+// Stelle im Code: ein Text steht für sich, [Anfang] meint den ganzen Block ab dieser Zeile, [Anfang, Ende] alles dazwischen
+export function stelle(code, z) {
+  if (typeof z === 'string') return z; const L = code.split('\n'), a = L.findIndex((l) => l.includes(z[0])); if (a < 0) return null;
+  const rein = L[a].match(/^ */)[0], b = L.findIndex((l, i) => i >= a && (z[1] ? i > a && l.includes(z[1]) : i > a && l.startsWith(`${rein}}`) && !l.includes('else'))); if (b < 0) return null;
+  return L.slice(a, b + 1).map((l) => (l.startsWith(rein) ? l.slice(rein.length) : l)).join('\n');
+}

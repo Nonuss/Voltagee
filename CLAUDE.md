@@ -18,8 +18,10 @@ Lern- und Bauwerkzeug für Elektronik. Leitidee und Gestaltungswerte stehen in `
   Taster prellen in den Proben (`PRELLEN` in `pruefen.js`), unbekannte Felder in Proben sind Fehler, Zahlen mit Einheit dürfen 1 Prozent abweichen.
   Nach Änderungen an Katalog, Arduino-Befehlen oder Anleitung: `npm run anleitung` (schreibt `public/agent.md`).
 - `src/tutorials`: Tutorials in Kapiteln, je Datei Teile, Verbindungen, Code, Ziele (`seh`) und Proben. Nach Änderungen an Teilen oder Verbindungen: `npm run legen` (schreibt `aufbau.json`). Ablauf in `src/ui/tutorial.js`.
+  Jedes Kapitel braucht `erklaer` für jede neue Codezeile (Text oder `[Anfang, Ende]`, siehe `stelle` in `woerter.js`), `ablauf` (was gerade passiert, Ursache für Ursache) und `frage` mit Antwort. `bauteile.js` erklärt jedes Bauteil, `woerter.js` jedes Wort im Code. Tests melden, was fehlt.
+  Programme mit mehreren Tastern müssen auch dann stimmen, wenn mehrere gehalten werden (`Gedrückt halten`).
 - `src/parts`: Katalog und Zeichnungen. `src/projects`: 22 Projekte.
-- `src/lexikon`: Texte und Bilder zum Nachschlagen.
+- `src/lexikon`: Texte und Bilder zum Nachschlagen. `figur.js` zeigt die bewegten Bilder, auch in den Tutorials.
 - `src/ui`: Werkbank, Stromansicht (`flow.js`), Bewegung und Hinweis dazu (`strom.js`), Oszilloskop (`code.js`), Messwerte als Text (`werte.js`), ruhige Meldungen (`ruhe.js`, nichts darf im Takt des Stroms wechseln).
 
 ## Messwerte

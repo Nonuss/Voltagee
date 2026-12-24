@@ -71,7 +71,23 @@ void loop() {
   if (codeRichtig()) zeile(1, "Richtig!");
   delay(20);
 }
-`, erklaer: [['if (unten && !vorher[i]) taste = i + 1;', 'Zählt nur den Moment des Drückens. Sonst würde ein einziger Druck als viele Ziffern gelten.'], ['if (eingabe[i] != CODE[i]) {', 'Vergleicht Ziffer für Ziffer. Eine falsche genügt und der Code gilt nicht.']],
+`, erklaer: [
+        ['#include <LiquidCrystal_I2C.h>', 'Holt fertigen Code für das Display dazu, eine Bibliothek.'],
+        ['const int TASTER[3] = {2, 3, 4};', 'Eine Liste mit den drei Pins der Tasten.'],
+        ['const int CODE[4] = {1, 3, 2, 2};', 'Der geheime Code. Such dir selbst vier Zahlen von 1 bis 3 aus.'],
+        ['LiquidCrystal_I2C lcd(0x27, 16, 2);', 'Legt das Display an: Adresse 0x27, 16 Zeichen, 2 Zeilen.'],
+        [['bool vorher[3] = {false, false, false};', 'int anzahl = 0;'], 'vorher merkt sich, welche Taste zuletzt unten war. eingabe sammelt deine Ziffern, anzahl sagt, wie viele es schon sind.'],
+        [['void zeile(int nr, String text) {'], 'Schreibt eine ganze Zeile auf das Display. Die Leerzeichen am Ende überschreiben, was vorher dort stand.'],
+        [['int neueTaste() {'], 'Geht alle drei Tasten durch und liefert die Nummer der Taste, die gerade eben gedrückt wurde. Sonst kommt 0 zurück.'],
+        ['if (unten && !vorher[i]) taste = i + 1;', 'Zählt nur den Moment des Drückens: jetzt unten, vorher nicht. Sonst würde ein einziger Druck als viele Ziffern gelten. Plus eins, weil die Liste bei 0 beginnt, die Tasten aber 1, 2 und 3 heißen.'],
+        [['bool codeRichtig() {'], 'Das Herz der Eingabe. Ohne neue Taste ist der Befehl sofort fertig. Sonst wird die Ziffer gemerkt und ein Stern mehr angezeigt. Erst bei vier Ziffern wird verglichen.'],
+        ['for (int i = 0; i < anzahl; i++) sterne += "*";', 'Hängt für jede Ziffer einen Stern an den Text. So kann niemand mitlesen.'],
+        ['if (eingabe[i] != CODE[i]) {', 'Vergleicht Ziffer für Ziffer. Eine falsche genügt und der Code gilt nicht.'],
+        [['void setup() {'], 'Macht die drei Pins zu Eingängen, weckt das Display und zeigt den ersten Text.'],
+        ['if (codeRichtig()) zeile(1, "Richtig!");', 'codeRichtig() liefert true oder false, du kannst es deshalb direkt in das if schreiben.'],
+        ['delay(20);', 'Überbrückt das Prellen der Taster.']],
+      ablauf: ['Du drückst Taste 3. Pin 4 geht auf LOW, neueTaste() liefert 3.', 'codeRichtig() schreibt die 3 in die Liste und zeigt einen Stern mehr.', 'Du hältst noch immer. vorher ist jetzt true, also kommt 0 zurück und nichts wird doppelt gezählt.', 'Nach der vierten Ziffer vergleicht die Schleife deine Eingabe mit dem Code.', 'Danach steht anzahl wieder auf 0, und du kannst neu tippen.'],
+      frage: ['Wie viele verschiedene Codes gibt es mit drei Tasten und vier Stellen?', '81, nämlich 3 mal 3 mal 3 mal 3. Mit einer Stelle mehr wären es schon 243.'],
       probier: 'Tipp zuerst einen falschen Code und dann 1, 3, 2, 2.', seh: [['Ein falscher Code wird abgelehnt', (x) => x.lcd()[1].startsWith('Falscher')], ['Der richtige Code wird erkannt', (x) => x.lcd()[1].startsWith('Richtig')]],
       proben: [{ erwarte: { LCD1: 'Code eingeben' } }, ...tippe(1, 1, 2, 3), { was: 'falscher Code', erwarte: { LCD1: 'Falscher Code' } }, ...tippe(1, 3), { erwarte: { LCD1: 'Code **' } }, ...tippe(2, 2), { was: 'richtiger Code', erwarte: { LCD1: 'Richtig!' } }] },
     { titel: 'Schloss und Lichter', text: ['Mit dem richtigen Code bewegst du jetzt ein Schloss. Ein weiteres Mal der richtige Code sperrt es wieder zu.', 'Die Variable offen speichert den Zustand der Tür. Die Funktion tuer() bringt Servo, Lichter und Display auf denselben Stand. So kann nie das Display „offen“ sagen, während das Schloss zu ist.'],
@@ -116,7 +132,18 @@ void loop() {
   if (codeRichtig()) tuer(!offen);
   delay(20);
 }
-`, erklaer: [['schloss.write(auf ? 0 : 90);', 'Eine kurze Schreibweise für if und else. Ist auf wahr, gilt der Wert vor dem Doppelpunkt, sonst der danach.'], ['if (codeRichtig()) tuer(!offen);', 'Dreht den Zustand um. Aus offen wird verriegelt und umgekehrt.']],
+`, erklaer: [
+        ['#include <Servo.h>', 'Die Bibliothek für den Servo.'],
+        [['const int GRUEN = 12;', 'const int ROT = 11;'], 'Die Pins der zwei Lichter.'],
+        ['Servo schloss;', 'Legt den Servo an und nennt ihn schloss.'],
+        ['bool offen = true;', 'Merkt sich, ob die Tür offen ist.'],
+        [['void tuer(bool auf) {'], 'Bekommt true für offen und false für zu. Danach stellt der Befehl alles passend ein: Merkzettel, Schloss, Lichter und Display.'],
+        ['schloss.write(auf ? 0 : 90);', 'Eine kurze Schreibweise für if und else. Ist auf wahr, gilt der Wert vor dem Doppelpunkt, sonst der danach.'],
+        ['digitalWrite(ROT, !auf);', 'Rot leuchtet genau dann, wenn Grün nicht leuchtet. Das Ausrufezeichen dreht den Wert um.'],
+        [['void setup() {'], 'Pins einstellen, Servo anmelden, Display wecken. Zum Schluss sorgt tuer(true) dafür, dass alles offen beginnt.'],
+        ['if (codeRichtig()) tuer(!offen);', 'Dreht den Zustand um. Aus offen wird verriegelt und umgekehrt.']],
+      ablauf: ['Du tippst den richtigen Code, codeRichtig() liefert true.', 'offen ist true, also ruft das Programm tuer(false) auf.', 'Der Servo bekommt 90 Grad und schiebt den Riegel vor.', 'Grün geht aus, Rot geht an, und das Display schreibt „Verriegelt“.', 'offen ist jetzt false. Der nächste richtige Code sperrt wieder auf.'],
+      frage: ['Warum steht das alles in tuer() und nicht direkt in loop()?', 'So gibt es nur eine einzige Stelle, die den Zustand ändert. Vergisst du dort nichts, passen Schloss, Lichter und Anzeige immer zusammen.'],
       probier: 'Sperr mit 1, 3, 2, 2 zu und mit demselben Code wieder auf.', seh: [['Verriegelt: Rot leuchtet, der Riegel steht auf 90 Grad', (x) => x.an('ROT') && x.winkel('SERVO1') > 80], ['Wieder offen: Grün leuchtet', (x) => x.wechsel('GRUEN') >= 2 && x.an('GRUEN')]],
       proben: [{ warte: 1, erwarte: { GRUEN: 'an', ROT: 'aus', SERVO1: [0, 5], LCD1: 'Offen' } }, ...tippe(1, 3, 2, 2), { warte: 1, erwarte: { GRUEN: 'aus', ROT: 'an', SERVO1: [85, 95], LCD1: 'Verriegelt' } }, ...tippe(1, 3, 2, 2), { warte: 1, erwarte: { GRUEN: 'an', SERVO1: [0, 5] } }] },
     { titel: 'Alles zusammen', text: ['Die fertige Anlage kennt fünf Zustände: aus, sie startet, scharf, Warnung und Alarm. In jedem Zustand gelten andere Regeln. Diese Bauart heißt Zustandsautomat und steckt in Waschmaschinen, Ampeln und Aufzügen.', 'Mit delay() würde die Anlage während des Wartens keine Tasten bemerken. Darum schaut sie stattdessen auf die Uhr: millis() sagt, wie viele Millisekunden seit dem Start vergangen sind. seit merkt sich, wann der aktuelle Zustand begonnen hat.'],
@@ -222,7 +249,20 @@ void loop() {
   }
   delay(20);
 }
-`, erklaer: [['void wechsle(int neu) {', 'Jeder Wechsel läuft durch diese eine Funktion. Sie stellt Schloss, Lichter, Summer und Display passend ein.'], ['unsigned long dauer = millis() - seit;', 'So lange läuft der aktuelle Zustand schon. unsigned long ist nötig, weil ein int schon nach 32 Sekunden überläuft.'], ['return (millis() / dauer) % 2 == 0;', 'Teilt die Zeit in gleich lange Abschnitte. Bei geraden ist das Ergebnis true, bei ungeraden false. Damit blinkt etwas, ohne dass das Programm stehen bleibt.'], ['switch (zustand) {', 'Springt zu dem Abschnitt, der zum aktuellen Zustand gehört. break beendet ihn.']],
+`, erklaer: [
+        [['const int SUMMER = 8;', 'const int GRENZE = 60;'], 'Die neuen Pins und der Abstand, ab dem die Anlage reagiert.'],
+        [['const int AUS = 0;', 'const int ALARM = 4;'], 'Jeder Zustand bekommt eine Nummer und einen Namen. Im Programm steht dann ALARM statt einer rätselhaften 4.'],
+        [['int zustand = AUS;', 'unsigned long seit = 0;'], 'In welchem Zustand ist die Anlage, und seit wann?'],
+        [['int messen() {'], 'Misst den Abstand mit Ultraschall. TRIG gibt den Startschuss, pulseIn() stoppt die Zeit bis zum Echo. Geteilt durch 58 ergibt das Zentimeter. Kommt kein Echo, liefert der Befehl 400.'],
+        [['void wechsle(int neu) {'], 'Jeder Wechsel läuft durch diese eine Funktion. Sie merkt sich die Uhrzeit und stellt Schloss, Lichter, Summer und Display passend ein.'],
+        ['digitalWrite(GRUEN, neu == AUS);', 'Der Vergleich ergibt true oder false und kann gleich als HIGH oder LOW dienen. Grün leuchtet also nur im Zustand AUS.'],
+        [['bool takt(int dauer) {'], 'Teilt die Zeit in gleich lange Abschnitte. Bei geraden ist das Ergebnis true, bei ungeraden false. Damit blinkt etwas, ohne dass das Programm stehen bleibt.'],
+        [['void setup() {'], 'Alle Pins bekommen ihre Rolle, dann beginnt die Anlage im Zustand AUS.'],
+        [['if (codeRichtig()) {'], 'Der Code wird in jedem Zustand geprüft. Ist die Anlage aus, startet sie, sonst schaltet er sie ab.'],
+        ['unsigned long dauer = millis() - seit;', 'So lange läuft der aktuelle Zustand schon. unsigned long ist nötig, weil ein int schon nach 32 Sekunden überläuft.'],
+        [['switch (zustand) {'], 'Springt zu dem Abschnitt, der zum aktuellen Zustand gehört. break beendet ihn. Für AUS gibt es keinen Abschnitt, dann passiert nichts.']],
+      ablauf: ['Der richtige Code bringt die Anlage von AUS nach STARTET. Rot blinkt, du hast fünf Sekunden zum Hinausgehen.', 'Danach ist sie SCHARF und misst ständig den Abstand.', 'Kommt jemand näher als 60 cm, folgt WARNUNG. Jetzt laufen acht Sekunden.', 'Ohne Code geht es weiter zu ALARM. takt() lässt Licht und Summer im Wechsel an- und ausgehen.', 'loop() läuft dabei immer weiter, etwa 50 Mal in der Sekunde. Deshalb kannst du den Code auch mitten im Alarm eintippen.'],
+      frage: ['Der Einbrecher läuft während der Warnung wieder weg. Geht der Alarm trotzdem los?', 'Ja. Im Zustand WARNUNG wird der Abstand gar nicht mehr gemessen, nur noch die Zeit und der Code zählen.'],
       probier: 'Schalte mit 1, 3, 2, 2 scharf und warte fünf Sekunden. Stell den Sensor dann auf 30 cm. Gibst du den Code nicht ein, geht der Alarm los.', seh: [['Die Anlage ist scharf', (x) => x.lcd()[0].startsWith('Anlage scharf')], ['Sie hat jemanden bemerkt', (x) => x.lcd()[0].startsWith('Wer ist da')], ['Der Alarm heult', (x) => x.lcd()[0].startsWith('ALARM') && x.an('SUMMER1')], ['Mit dem Code ist wieder Ruhe', (x) => x.war('ALARM') && x.lcd()[0].startsWith('Anlage aus')]],
       proben: [{ warte: 1, was: 'nach dem Einschalten ist die Anlage aus', erwarte: { LCD1: 'Anlage aus', GRUEN: 'an', SERVO1: [0, 5] } }, ...tippe(1, 3, 2, 2), { was: 'Zeit zum Hinausgehen', erwarte: { LCD1: 'Bitte gehen', ROT: 'blinkt', SUMMER1: 'aus' } }, { warte: 4, was: 'danach scharf', erwarte: { LCD1: 'Anlage scharf', ROT: 'an', SERVO1: [85, 95], SUMMER1: 'aus' } }, { setze: { SONAR: 30 }, warte: 1, was: 'jemand kommt herein', erwarte: { LCD1: 'Wer ist da?' } }, { warte: 9, was: 'kein Code, also Alarm', erwarte: { LCD1: 'ALARM', SUMMER1: 'piept', ROT: 'blinkt' } }, ...tippe(1, 3, 2, 2), { was: 'mit dem Code ist Ruhe', warte: 1, erwarte: { LCD1: 'Anlage aus', SUMMER1: 'aus', GRUEN: 'an' } }] },
   ],

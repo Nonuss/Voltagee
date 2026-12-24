@@ -8,7 +8,7 @@ import { initCode, tickCode, picking, probeAt } from './ui/code.js';
 import { initBar, initShelf, initSide, initHud, initEmpty, refresh, tickSide, toggleRun, sheet } from './ui/panels.js';
 import { tickSound } from './ui/sound.js';
 import { openLibrary } from './ui/library.js';
-import { weiterNachLaden } from './ui/tutorial.js';
+import { weiterNachLaden, tickTut } from './ui/tutorial.js';
 import { startCircuit } from './projects/index.js';
 import { TUTORIALS } from './tutorials/index.js';
 import { TITLES } from './lexikon/titles.js';
@@ -59,7 +59,7 @@ function frame(now) {
     if (app.running && app.c.parts.length) { const want = dt * app.speed, did = (app.sim.setWindow(app.speed), app.sim.advance(want, 10)); app.load += ((want > 0 ? did / want : 1) - app.load) * 0.05; }
     updateParts();
     if (app.view === 'strom') { drawFlow(dt); dark = true; } else if (dark) { clearFlow(); dark = false; }
-    tickCode(); if (n % 6 === 0) tickSide(); if (n % 24 === 0) refresh();
+    tickCode(); tickTut(dt); if (n % 6 === 0) tickSide(); if (n % 24 === 0) refresh();
   } else if (app.view === 'nachschlagen') tickBook(dt);
   tickSound(); requestAnimationFrame(frame);
 }
