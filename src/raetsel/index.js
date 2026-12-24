@@ -100,6 +100,21 @@ void setup() {
 
 void loop() {
 }`, { LCD }); } },
+  { id: 'zwei-welten', art: 'strom', titel: 'Der Servo hört nicht zu', text: 'Der Servo hat eigene Batterien, der Arduino schickt sein Signal. Trotzdem rührt sich der Servo nicht.', soll: [['Der Servo fährt auf 150 Grad', (b) => b.winkel('SERVO') > 145]], lex: ['gnd', 'servo', 'stromkreis'],
+    tipps: ['Die Batterien und das Signalkabel sind in Ordnung. Was braucht ein Signal außer dem Kabel noch?', 'Eine Spannung besteht immer zwischen zwei Punkten. Das Signal misst der Servo gegen sein eigenes Minus.', 'Schau dir die obere und die untere blaue Schiene an. Haben sie etwas miteinander zu tun?'],
+    warum: 'Arduino und Batterie hatten kein gemeinsames Minus. Für den Servo gab es damit keinen Bezugspunkt, und über das Signalkabel konnte kein Strom zurückfließen. Ein Kabel zwischen den beiden blauen Schienen löst das. Die Pluspole bleiben getrennt.',
+    make(x) { const k = kit('unten'); k.gnd(); k.P('Vier Batterien versorgen nur den Servo.', 'battery', { v: 6, ri: 0.8 }, [-11, 2], '+o1', '-o1'); const SERVO = k.P('Braun an Minus, Rot an Plus, Orange bekommt das Signal.', 'servo', {}, [38, -6], '-o24', '+o24', 'D9'); if (!x) k.bridge(); return fertig(k, `
+#include <Servo.h>
+
+Servo servo;
+
+void setup() {
+  servo.attach(9);
+  servo.write(150);
+}
+
+void loop() {
+}`, { SERVO }); } },
 
   { id: 'falscher-pin', art: 'code', titel: 'Das Programm läuft, die LED nicht', text: 'Am Aufbau ist diesmal alles richtig. Der Fehler steht im Code.', soll: [blinkt], lex: ['arduino', 'code'],
     tipps: ['Welchen Pin schaltet der Code?', 'Und an welchem Pin steckt das gelbe Kabel?', 'Die Zahl in der ersten Zeile und der Pin am Arduino müssen gleich sein.'],
@@ -193,6 +208,21 @@ void loop() {
     delay(8);
   }
 }`, { LED }); } },
+  { id: 'nur-gesumme', art: 'code', titel: 'Er summt nur', text: 'Der Schrittmotor sollte sich langsam drehen. Seine Lämpchen blinken, die Achse bleibt stehen.', soll: [['Der Zeiger hat eine Vierteldrehung geschafft', (b) => Math.abs(b.winkel('MOTOR')) > 90]], lex: ['schrittmotor', 'code'],
+    tipps: ['Alle vier Spulen bekommen Strom, die Kabel sitzen also. Kommt es auf die Reihenfolge an?', 'Der Motor geht nur weiter, wenn immer die benachbarte Spule als Nächste drankommt. Sieh dir die vier Zahlen bei Stepper an.', 'Die Bibliothek erwartet zuerst die beiden Pins der einen Seite, dann die der anderen: IN1, IN3, IN2, IN4.'],
+    warum: 'Die Pins standen in der Reihenfolge 8, 9, 10, 11 im Code. So zog es den Motor einmal vor und gleich wieder zurück. Mit 8, 10, 9, 11 folgt jede Spule auf ihre Nachbarin, und die Schritte gehen alle in dieselbe Richtung.',
+    make(x) { const k = kit('unten'); k.gnd(); k.v5(); const MOTOR = k.P('Der Motor hängt am Treiber. IN1 bis IN4 kommen an die Pins 8 bis 11.', 'stepper', {}, [44, 18], 'D8', 'D9', 'D10', 'D11', '-u25', '+u25'); return fertig(k, `
+#include <Stepper.h>
+
+Stepper motor(2048, ${x ? '8, 9, 10, 11' : '8, 10, 9, 11'});
+
+void setup() {
+  motor.setSpeed(12);
+}
+
+void loop() {
+  motor.step(64);
+}`, { MOTOR }); } },
 ];
 export const raetsel = (id) => RAETSEL.find((r) => r.id === id);
 

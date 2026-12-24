@@ -4,7 +4,7 @@ const int TASTER[4] = {2, 3, 4, 5};
 const L = (n, color, r, pin, w) => ({ [`LED${n}`]: { typ: 'led', color, warum: w }, [`R${n}`]: { typ: 'resistor', r, warum: r === 220 ? '220 Ω begrenzen den Strom auf rund 14 mA.' : 'Diese Farbe braucht mehr Spannung, deshalb reichen hier 150 Ω.' } });
 const ZWEI = (x) => [1, 2, 3, 4].filter((n) => x.gedrueckt(`T${n}`) && x.an(`LED${n}`)).length >= 2;
 export default {
-  id: 'merkspiel', titel: 'Merkspiel mit Licht und Ton', art: 'Großes Projekt', lex: ['led', 'taster', 'summer', 'code'],
+  id: 'merkspiel', titel: 'Merkspiel mit Licht und Ton', art: 'Großes Projekt', lex: ['liste', 'schleife', 'taster', 'summer'],
   kurz: 'Vier Lichter spielen dir eine Folge vor, du drückst sie nach. Jede Runde kommt ein Licht dazu und es wird schneller.',
   lernst: ['wie du mit Listen vier LEDs auf einmal steuerst', 'wie du eigene Funktionen schreibst', 'wie Zufall am Arduino funktioniert', 'wie aus kleinen Bausteinen ein ganzes Spiel wird'],
   brett: '830', reihen: [['LED1', 'LED2', 'LED3', 'LED4'], ['T1', 'T2', 'T3', 'T4']],

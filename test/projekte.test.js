@@ -30,3 +30,16 @@ test('Neue Projekte: Bewegung, Fenster, Richtung, Joystick, Solar', () => {
   s = load('joystickservo'); const g = () => s.sim.st(s.by('servo').id).ang; s.go(1.2); assert.ok(Math.abs(g() - 90) < 4, g()); set(s, s.by('joystick'), 'x', 1); s.go(1.2); assert.ok(g() > 176, g());
   s = load('solarlicht'); s.go(1); assert.ok(s.sim.st(s.by('motor').id).w > 100 && mA(s, s.by('led')) > 5); set(s, s.by('solar'), 'sun', 200); s.go(4); assert.ok(Math.abs(s.sim.st(s.by('motor').id).w) < 1 && mA(s, s.by('led')) < 0.1); s.c.parts = s.c.parts.filter((p) => p.type !== 'motor'); s.sim.setCircuit(s.c); s.go(1); assert.ok(mA(s, s.by('led')) > 5);
 });
+
+const lcd = (s) => { const l = s.sim.els.find((e) => e.part.type === 'lcd').st.bild; return l ? l.zeilen : ['', '']; };
+test('Bestzeit: misst, merkt sich die beste und behält sie nach dem Neustart', () => {
+  const s = load('bestzeit'), t = s.sim.st(s.by('button').id), an = () => mA(s, s.by('led')) > 5, runde = (warte) => { let n = 0; while (!an() && n++ < 400) s.go(0.02); assert.ok(an(), 'LED geht an'); s.go(warte); t.pressed = true; s.sim.changed(); s.go(0.1); t.pressed = false; s.sim.changed(); s.go(0.3); const z = +/Zeit: (\d+) ms/.exec(lcd(s)[0])[1]; s.go(2.2); return z; };
+  s.go(1.5); assert.match(lcd(s)[1], /noch keine/); const a = runde(0.4), b = runde(0.2), c = runde(0.6); assert.ok(b < a && a < c, [a, b, c].join()); assert.match(lcd(s)[1], new RegExp(` ${b} ms`)); s.sim.resetUno(); s.go(1.5); assert.match(lcd(s)[1], new RegExp(` ${b} ms`), 'bleibt gespeichert');
+  t.pressed = true; s.sim.changed(); s.go(0.5); t.pressed = false; s.sim.changed(); s.go(0.3); t.pressed = true; s.sim.changed(); let z = 0; while (!/Zu frueh/.test(lcd(s)[0]) && z++ < 300) s.go(0.02); assert.match(lcd(s)[0], /Zu frueh/); assert.match(lcd(s)[1], new RegExp(` ${b} ms`));
+});
+test('Eieruhr: stellt ein, zählt herunter, piept und lässt sich abbrechen', () => {
+  const s = load('eieruhr'), t = s.sim.st(s.by('button').id), druck = () => { t.pressed = true; s.sim.changed(); s.go(0.2); t.pressed = false; s.sim.changed(); s.go(0.2); }, pos = (p) => { set(s, s.by('pot'), 'pos', p); s.go(0.3); return lcd(s)[1].trim(); };
+  s.go(1.5); assert.equal(pos(0), '0:10'); assert.equal(pos(1), '10:00'); assert.equal(pos(0), '0:10'); druck(); s.go(3); assert.match(lcd(s)[1], /^0:0[67]/); assert.ok(mA(s, s.by('buzzer')) < 0.1); druck(); s.go(0.2); assert.equal(lcd(s)[1].trim(), '0:10', 'abgebrochen');
+  druck(); s.go(9); assert.ok(peak(s, s.by('buzzer'), 2.5) > 5, 'piept am Ende'); assert.match(lcd(s)[1], /^0:/); s.go(1.5); assert.equal(lcd(s)[1].trim(), '0:10');
+});
+test('Lauflicht: immer genau eine LED, hin und zurück', () => { const s = load('lauflicht'), L = s.c.parts.filter((p) => p.type === 'led'), f = []; for (let i = 0; i < 200; i++) { s.go(0.02); const an = L.map((l, k) => (mA(s, l) > 5 ? k : -1)).filter((k) => k >= 0); if (an.length === 1 && f.at(-1) !== an[0]) f.push(an[0]); } assert.match(f.join(''), /^0123432101234321/); });

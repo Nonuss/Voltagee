@@ -39,7 +39,7 @@ bool codeRichtig() {
 `;
 const tippe = (...L) => L.flatMap((t) => [{ setze: { [`T${t}`]: true }, warte: 0.15 }, { setze: { [`T${t}`]: false }, warte: 0.15 }]);
 export default {
-  id: 'alarmanlage', titel: 'Alarmanlage mit Zahlencode', art: 'Großes Projekt', lex: ['servo', 'ultraschall', 'i2c', 'code'],
+  id: 'alarmanlage', titel: 'Alarmanlage mit Zahlencode', art: 'Großes Projekt', lex: ['servo', 'ultraschall', 'i2c', 'liste', 'zeit'],
   kurz: 'Ein Bewegungsmelder, ein Türschloss mit Servo, ein Display und ein geheimer Code. Die Anlage schaltet scharf, warnt und schlägt Alarm.',
   lernst: ['wie eine Anlage zwischen Zuständen wechselt', 'wie du einen Code abfragst', 'wie mehrere Dinge gleichzeitig laufen, ohne delay()', 'wie du ein großes Programm in Funktionen teilst'],
   reihen: [['T1', 'T2', 'T3'], ['GRUEN', 'ROT']],

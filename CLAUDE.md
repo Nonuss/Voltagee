@@ -18,15 +18,18 @@ Lern- und Bauwerkzeug für Elektronik. Leitidee und Gestaltungswerte stehen in `
 - `src/agent`: Agentenmodus für KI (`#/agent`, `window.voltagee`, `#plan=`, `werkzeug/plan.mjs`). `plan.js` liest Pläne, `legen.js` legt und verdrahtet sie, `pruefen.js` simuliert und meldet, `anleitung.js` ist der Text für die KI.
   Taster prellen in den Proben (`PRELLEN` in `pruefen.js`), unbekannte Felder in Proben sind Fehler, Zahlen mit Einheit dürfen 1 Prozent abweichen.
   Nach Änderungen an Katalog, Arduino-Befehlen oder Anleitung: `npm run anleitung` (schreibt `public/agent.md`).
-- `src/raetsel` und `src/ui/raetsel.js`: 16 kaputte Aufbauten zum Fehlersuchen, jeder mit Lösung und Test. `src/ui/schritt.js`: Programm Zeile für Zeile.
+- `src/raetsel` und `src/ui/raetsel.js`: 18 kaputte Aufbauten zum Fehlersuchen, jeder mit Lösung und Test. `src/ui/schritt.js`: Programm Zeile für Zeile.
 - `src/nachbau/liste.js` (ohne DOM) und `src/ui/nachbau.js` (`#/nachbauen`): Einkaufsliste mit Farbringen, Steckplan, Prüfliste, Programm als Datei. Häkchen hängen an Löchern, nicht an Nummern.
 - `src/tutorials`: Tutorials in Kapiteln, je Datei Teile, Verbindungen, Code, Ziele (`seh`) und Proben. Nach Änderungen an Teilen oder Verbindungen: `npm run legen` oder `npm run legen <id>` (schreibt `aufbau.json`). Ablauf in `src/ui/tutorial.js`.
   Jedes Kapitel braucht `erklaer` für jede neue Codezeile (Text oder `[Anfang, Ende]`, siehe `stelle` in `woerter.js`), `ablauf` (was gerade passiert, Ursache für Ursache) und `frage` mit Antwort. `bauteile.js` erklärt jedes Bauteil, `woerter.js` jedes Wort im Code. Tests melden, was fehlt.
   Tutorials ohne Arduino tragen `ohne: true`. Die Tests stehen in `tutorials.test.js` und geteilt in `tutorials-a/b.test.js`, die gemeinsame Hilfe in `test/hilfe`.
   Programme mit mehreren Tastern müssen auch dann stimmen, wenn mehrere gehalten werden (`Gedrückt halten`).
-- `src/parts`: Katalog und Zeichnungen. Neue Teile brauchen einen Test in `test/teile.test.js` mit Datenblattwerten. `src/projects`: 27 Projekte.
-- `src/lexikon`: Texte und Bilder zum Nachschlagen. `figur.js` zeigt die bewegten Bilder, auch in den Tutorials.
+- `src/parts`: Katalog und Zeichnungen. Neue Teile brauchen einen Test in `test/teile.test.js` mit Datenblattwerten. `src/projects`: 31 Projekte. Kein Teil darf auf einem anderen liegen, immer im Browser ansehen.
+- `src/core/text.js` (String), `lcd.js` (HD44780), Schrittmotor in `elements.js` (`Stepper`, 28BYJ-48 nach Datenblatt). Der Übersetzer kennt auch struct, Referenzen, Makros, Interrupts, EEPROM und `Stepper.h`. Der EEPROM überlebt `resetUno()`, aber nicht `open()`.
+- `src/lexikon`: Texte und Bilder zum Nachschlagen, Gruppe „Programmieren“ in `bilder/prog.js`. `test/lexikon.test.js` prüft Verweise und rechnet die Bilder nach. `figur.js` zeigt die bewegten Bilder, auch in den Tutorials.
 - `src/ui`: Werkbank (`stage.js`, mehrere Finger drücken mehrere Taster, `mehr`), Stromansicht (`flow.js`), Bewegung und Hinweis dazu (`strom.js`), Oszilloskop (`code.js`), Messwerte als Text (`werte.js`), ruhige Meldungen (`ruhe.js`, nichts darf im Takt des Stroms wechseln).
+
+- In Tutorials und Projekten meldet sich der Helfer erst, wenn alles steckt, und nur bei Fehler oder Warnung (`raet`, `helfer` in `panels.js`). Bei der Fehlersuche bleibt er still.
 
 ## Messwerte
 - Anzeigen nie aus `e.mean`, `e.rms` oder `vMean` lesen, das sind Werte eines einzelnen Bildes. Immer `src/ui/werte.js` nehmen (ganze Perioden, Effektivwert mit ~).

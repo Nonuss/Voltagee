@@ -57,6 +57,32 @@ void loop() {
   delay(1000);
   digitalWrite(GELB, LOW);
 }`); } },
+  { id: 'lauflicht', group: 'start', title: 'Lauflicht', text: 'Fünf LEDs, und ein Lichtpunkt wandert hin und her.', lex: ['liste', 'schleife', 'led'], tryit: 'Ändere die Reihenfolge der Zahlen in der Liste. Das Licht hüpft dann kreuz und quer, ohne dass du sonst etwas anfasst.', make() {
+    const k = kit('unten'); k.gnd(); [12, 11, 10, 9, 8].forEach((p, i) => { k.led(5 + 6 * i, 'rot', `D${p}`); k.G(`a${6 + 6 * i}`); });
+    return code(k, `
+const int LEDS[] = {12, 11, 10, 9, 8};  // eine Liste mit fünf Pins
+const int ANZAHL = 5;
+
+void setup() {
+  for (int i = 0; i < ANZAHL; i++) {
+    pinMode(LEDS[i], OUTPUT);
+  }
+}
+
+void blitz(int i) {                     // die LED mit der Nummer i
+  digitalWrite(LEDS[i], HIGH);
+  delay(90);
+  digitalWrite(LEDS[i], LOW);
+}
+
+void loop() {
+  for (int i = 0; i < ANZAHL; i++) {    // 0, 1, 2, 3, 4
+    blitz(i);
+  }
+  for (int i = ANZAHL - 2; i > 0; i--) { // 3, 2, 1
+    blitz(i);
+  }
+}`); } },
   { id: 'rgb', group: 'start', title: 'Farbwechsler', text: 'Eine RGB-LED mischt aus Rot, Grün und Blau fast jede Farbe.', lex: ['pwm', 'led'], tryit: 'Sieh dir Pin 11 am Oszilloskop an, während die Farbe wechselt.', make() {
     const k = kit('unten'); k.gnd(); k.P('Das längste Bein ist die gemeinsame Kathode. Es steckt in Reihe 15.', 'rgb', {}, 'e14'); k.G('a15');
     k.P('Rot braucht weniger Spannung als Grün und Blau, deshalb ein größerer Widerstand.', 'resistor', { r: 220 }, 'd14', 'd10'); k.P('Vorwiderstand für Grün.', 'resistor', { r: 150 }, 'd16', 'd20'); k.P('Vorwiderstand für Blau.', 'resistor', { r: 150 }, 'c17', 'c23');
@@ -249,6 +275,153 @@ void loop() {
     Serial.println(" ms");
   }
   delay(1500);
+}`); } },
+  { id: 'bestzeit', group: 'sensor', title: 'Bestzeit, die bleibt', text: 'Der Reaktionstest mit Display. Deine Bestzeit überlebt sogar das Ausstecken.', lex: ['eeprom', 'taster', 'i2c'], tryit: 'Spiel eine Runde und drück dann beim Code auf „Neu starten“. Der Arduino fängt von vorne an, deine Bestzeit steht trotzdem noch da.', make() {
+    const k = kit('unten'); k.gnd(); k.v5(); k.P('Zeigt, was zu tun ist, und darunter deine Bestzeit.', 'lcd', {}, 'e3'); k.G('a3'); k.V('a4'); k.W('SDA überträgt die Daten. Am Uno ist das A4.', 'A4', 'a5', 'blau'); k.W('SCL gibt den Takt vor. Am Uno ist das A5.', 'A5', 'a6', 'gelb');
+    k.led(21, 'gruen', 'D9', 150); k.G('a22'); k.P('Damit reagierst du, sobald die LED leuchtet.', 'button', {}, 'f25'); k.W('Pin 2 liest den Taster.', 'D2', 'a25', 'gruen'); k.G('a27');
+    return code(k, `
+#include <EEPROM.h>
+#include <LiquidCrystal_I2C.h>
+
+LiquidCrystal_I2C lcd(0x27, 16, 2);
+const int LED = 9;
+const int TASTER = 2;
+
+byte pokal[8] = {       // ein eigenes Zeichen, 5 mal 8 Punkte
+  B11111,
+  B11111,
+  B11111,
+  B01110,
+  B00100,
+  B00100,
+  B01110,
+  B00000
+};
+unsigned int bestzeit;
+
+void zeigeBestzeit() {
+  lcd.setCursor(0, 1);
+  lcd.write(byte(0));   // der Pokal
+  if (bestzeit == 65535) {
+    lcd.print(" noch keine   ");
+  } else {
+    lcd.print(" ");
+    lcd.print(bestzeit);
+    lcd.print(" ms       ");
+  }
+}
+
+void oben(const char* text) {
+  lcd.setCursor(0, 0);
+  lcd.print("                ");
+  lcd.setCursor(0, 0);
+  lcd.print(text);
+}
+
+void setup() {
+  pinMode(LED, OUTPUT);
+  pinMode(TASTER, INPUT_PULLUP);
+  lcd.init();
+  lcd.backlight();
+  lcd.createChar(0, pokal);
+  randomSeed(analogRead(A0));   // offener Pin: zufälliger Start
+  EEPROM.get(0, bestzeit);      // ein neuer Speicher liefert 65535
+  zeigeBestzeit();
+}
+
+void loop() {
+  oben("Warte auf Licht");
+  while (digitalRead(TASTER) == LOW) {
+    // erst loslassen
+  }
+  delay(random(1500, 4000));
+  if (digitalRead(TASTER) == LOW) {
+    oben("Zu frueh!");
+    delay(1500);
+    return;                     // diese Runde zählt nicht
+  }
+  digitalWrite(LED, HIGH);
+  unsigned long start = millis();
+  while (digitalRead(TASTER) == HIGH) {
+    // warten, bis gedrückt wird
+  }
+  unsigned int zeit = millis() - start;
+  digitalWrite(LED, LOW);
+  oben("Zeit: ");
+  lcd.print(zeit);
+  lcd.print(" ms");
+  if (zeit < bestzeit) {
+    bestzeit = zeit;
+    EEPROM.put(0, bestzeit);    // bleibt ohne Strom erhalten
+    zeigeBestzeit();
+  }
+  delay(2000);
+}`); } },
+  { id: 'eieruhr', group: 'sensor', title: 'Eieruhr', text: 'Am Knopf stellst du die Zeit ein, ein Druck startet sie, am Ende piept es.', lex: ['zeit', 'poti', 'summer'], tryit: 'Dreh den Knopf ganz zurück und starte: Zehn Sekunden sind schnell um. Drück während des Laufens noch einmal, dann bricht die Uhr ab.', make() {
+    const k = kit('unten'); k.gnd(); k.v5(); k.P('Zeigt die Zeit, die noch bleibt.', 'lcd', {}, 'e3'); k.G('a3'); k.V('a4'); k.W('SDA überträgt die Daten. Am Uno ist das A4.', 'A4', 'a5', 'blau'); k.W('SCL gibt den Takt vor. Am Uno ist das A5.', 'A5', 'a6', 'gelb');
+    k.P('Damit stellst du die Zeit ein.', 'pot', { r: 10000, pos: 0.3 }, 'b10'); k.G('a10'); k.W('A0 misst, wie weit du gedreht hast.', 'A0', 'a12', 'blau'); k.V('a14'); k.P('Ein aktiver Summer piept, sobald er Spannung bekommt.', 'buzzer', {}, 'c19', 'c22'); k.W('Pin 5 schaltet den Summer.', 'D5', 'a19', 'orange'); k.G('a22'); k.P('Startet die Uhr und bricht sie wieder ab.', 'button', {}, 'f26'); k.W('Pin 2 liest den Taster.', 'D2', 'a26', 'gruen'); k.G('a28');
+    return code(k, `
+#include <LiquidCrystal_I2C.h>
+
+LiquidCrystal_I2C lcd(0x27, 16, 2);
+const int KNOPF = A0;
+const int TASTER = 2;
+const int SUMMER = 5;
+
+bool laeuft = false;
+bool vorher = false;            // war der Taster schon gedrückt?
+unsigned long ende = 0;
+
+void zeige(long sekunden) {
+  int rest = sekunden % 60;
+  lcd.setCursor(0, 1);
+  lcd.print(sekunden / 60);
+  lcd.print(":");
+  if (rest < 10) {
+    lcd.print("0");
+  }
+  lcd.print(rest);
+  lcd.print("   ");
+}
+
+void setup() {
+  pinMode(TASTER, INPUT_PULLUP);
+  pinMode(SUMMER, OUTPUT);
+  lcd.init();
+  lcd.backlight();
+  lcd.print("Eieruhr");
+}
+
+void loop() {
+  bool jetzt = digitalRead(TASTER) == LOW;
+  bool neu = jetzt && !vorher;  // nur der Moment des Drückens
+  vorher = jetzt;
+
+  if (laeuft) {
+    long bleibt = ende - millis();
+    if (neu) {
+      laeuft = false;
+    } else if (bleibt <= 0) {
+      laeuft = false;
+      zeige(0);
+      for (int i = 0; i < 6; i++) {
+        digitalWrite(SUMMER, HIGH);
+        delay(150);
+        digitalWrite(SUMMER, LOW);
+        delay(150);
+      }
+    } else {
+      zeige((bleibt + 999) / 1000);
+    }
+  } else {
+    long sekunden = map(analogRead(KNOPF), 0, 1023, 1, 60) * 10;
+    zeige(sekunden);
+    if (neu) {
+      ende = millis() + sekunden * 1000;
+      laeuft = true;
+    }
+  }
+  delay(30);                    // überbrückt auch das Prellen
 }`); } },
   { id: 'wuerfel', group: 'sensor', title: 'Würfel', text: 'Ein Druck auf den Taster, und die Anzeige würfelt eine Zahl.', lex: ['siebensegment', 'taster'], tryit: 'Zähl mit: Kommt jede Zahl gleich oft vor?', make() {
     const k = kit('unten'); k.gnd(); k.P('Sieben LEDs in Balkenform. Die mittleren Beine sind die gemeinsame Kathode.', 'seg7', {}, 'g13'); k.G('a15', 'Die gemeinsame Kathode gehört an GND.');

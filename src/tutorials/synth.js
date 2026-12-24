@@ -11,7 +11,7 @@ int taste() {
 `;
 const K = (n, w) => ({ typ: 'button', warum: w });
 export default {
-  id: 'synthesizer', titel: 'Mini-Synthesizer', art: 'Großes Projekt', lex: ['spannungsteiler', 'adc', 'frequenz'],
+  id: 'synthesizer', titel: 'Mini-Synthesizer', art: 'Großes Projekt', lex: ['spannungsteiler', 'adc', 'frequenz', 'liste'],
   kurz: 'Fünf Tasten an einem einzigen Pin, ein Drehknopf für die Tonhöhe und eine Aufnahme, die deine Melodie wieder abspielt.',
   lernst: ['wie fünf Tasten mit nur einem Pin auskommen', 'was ein Spannungsteiler ist', 'wie Töne und Oktaven zusammenhängen', 'wie du eine Aufnahme speicherst und abspielst'],
   brett: '830', reihen: [['K1', 'K2', 'K3', 'K4', 'K5', 'REC', 'PLAY']],

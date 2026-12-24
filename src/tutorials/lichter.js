@@ -17,7 +17,7 @@ const Q = ['qa', 'qb', 'qc', 'qd', 'qe', 'qf', 'qg', 'qh'], F = ['rot', 'rot', '
 const alle = [0, 1, 2, 3, 4, 5, 6, 7], L = alle.map((i) => `L${i}`);
 const zahl = (x) => L.filter((n) => x.an(n)).length;
 export default {
-  id: 'lichtleiste', titel: 'Acht Lichter an drei Pins', art: 'Großes Projekt', lex: ['schieberegister', 'code', 'poti', 'taster'],
+  id: 'lichtleiste', titel: 'Acht Lichter an drei Pins', art: 'Großes Projekt', lex: ['schieberegister', 'schleife', 'poti', 'taster'],
   kurz: 'Ein kleiner Chip macht aus drei Pins acht Ausgänge. Du baust damit ein Lauflicht, eine Pegelanzeige und am Ende ein Spiel, bei dem du im richtigen Moment drücken musst.',
   lernst: ['wie ein Schieberegister Pins vermehrt', 'was Nullen und Einsen mit Lichtern zu tun haben', 'wie du mit Bits rechnest', 'wie aus einem Lauflicht ein Geschicklichkeitsspiel wird'],
   brett: '830', reihen: [L],

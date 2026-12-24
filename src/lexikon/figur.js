@@ -6,8 +6,9 @@ import { TEILE } from './bilder/teile.js';
 import { HALB } from './bilder/halb.js';
 import { DUINO } from './bilder/duino.js';
 import { MODULE } from './bilder/module.js';
+import { PROG } from './bilder/prog.js';
 
-export const BILDER = { ...GRUND, ...SCHALTUNG, ...MAGNET, ...TEILE, ...HALB, ...DUINO, ...MODULE };
+export const BILDER = { ...GRUND, ...SCHALTUNG, ...MAGNET, ...TEILE, ...HALB, ...DUINO, ...MODULE, ...PROG };
 const NIL = new Proxy({}, { get: (_, k) => (k === 'createRadialGradient' || k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : () => {}), set: () => true });
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 export const frm = (s) => s.replace(/(\d) (?=[a-zA-ZµΩ°%])/g, '$1\u00a0').replace(/\{([UIRP])\}/g, (_, k) => `<var class="${k.toLowerCase()}">${k}</var>`);

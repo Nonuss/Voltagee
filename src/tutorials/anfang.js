@@ -1,5 +1,5 @@
 export default {
-  id: 'erste-schritte', titel: 'Dein erster Arduino', art: 'Für den Einstieg', grund: true, lex: ['stromkreis', 'steckbrett', 'led', 'pullup', 'pwm'],
+  id: 'erste-schritte', titel: 'Dein erster Arduino', art: 'Für den Einstieg', grund: true, lex: ['stromkreis', 'led', 'variable', 'bedingung', 'pullup', 'pwm'],
   kurz: 'Von der ersten leuchtenden LED bis zum Licht, das du schaltest und dimmst. Du brauchst kein Vorwissen.',
   lernst: ['was Strom und Spannung sind und wie ein Steckbrett innen verbunden ist', 'warum jede LED einen Widerstand braucht', 'wie ein Programm aufgebaut ist und was jede Zeile macht', 'wie der Arduino einen Taster und einen Drehknopf liest'],
   teile: { R1: { typ: 'resistor', r: 220, warum: 'Der Widerstand begrenzt den Strom auf rund 13 mA. Ohne ihn brennt die LED durch.' }, LED1: { typ: 'led', color: 'rot', warum: 'Das lange Bein ist Plus und steckt in derselben Reihe wie der Widerstand. Das kurze Bein geht weiter zu GND.' }, T1: { typ: 'button', stufe: 2, warum: 'Der Taster sitzt über der Rinne in der Mitte. Beim Drücken verbindet er die linke mit der rechten Seite.' }, POTI: { typ: 'pot', pos: 0.7, stufe: 4, warum: 'Der Drehknopf teilt die 5 V auf. Am mittleren Bein kommt je nach Stellung mehr oder weniger davon heraus.' } },

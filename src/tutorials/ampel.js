@@ -24,7 +24,7 @@ void warte(unsigned long dauer) {
 }
 `;
 export default {
-  id: 'ampel-kurs', titel: 'Programmieren lernen mit einer Ampel', art: 'Für den Einstieg', grund: true, lex: ['code', 'seriell', 'ldr', 'spannungsteiler', 'adc'],
+  id: 'ampel-kurs', titel: 'Programmieren lernen mit einer Ampel', art: 'Für den Einstieg', grund: true, lex: ['code', 'schleife', 'zeit', 'ldr', 'spannungsteiler'],
   kurz: 'Eine Ampel, die mit jedem Kapitel klüger wird. Dabei lernst du alles, was in fast jedem Arduino-Programm vorkommt.',
   lernst: ['wie du mit Schleifen und eigenen Befehlen kurze Programme schreibst', 'wie du dem Arduino beim Denken zuschaust', 'wie er wartet und trotzdem auf dich hört', 'wie er Licht misst und danach entscheidet'],
   reihen: [['LROT', 'LGELB', 'LGRUEN']],

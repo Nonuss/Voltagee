@@ -4,9 +4,12 @@ Schaltungen mit Arduino und Steckbrett im Browser bauen und zusehen, wie der Str
 
 **Zur Anwendung:** https://nonuss.github.io/Voltagee/
 
-- **Bauen:** realistisches Steckbrett, Arduino Uno und über 30 Bauteile. Der Helfer sagt, was noch fehlt, und baut es auf Wunsch gleich ein. Freie Stromkreise ohne Arduino gehen genauso.
+- **Bauen:** realistisches Steckbrett, Arduino Uno und rund 40 weitere Bauteile. Der Helfer sagt, was noch fehlt, und baut es auf Wunsch gleich ein. Freie Stromkreise ohne Arduino gehen genauso.
 - **Strom:** Das Licht geht aus, und du siehst an jeder Stelle, wohin wie viel Strom fließt. Mit Zeitlupe, Messwerten und Oszilloskop.
-- **Nachschlagen:** 60 Begriffe von Spannung bis Induktion, jeder mit bewegtem Bild und Rechenbeispiel.
+- **Nachschlagen:** 69 Begriffe von Spannung über Induktion bis zum Programmieren, jeder mit einem Bild, an dem du selbst drehen kannst.
+
+- **Lernen:** zehn Tutorials von Grund auf, 31 Projekte und 18 kaputte Aufbauten zum Fehlersuchen.
+- **Echt nachbauen:** Einkaufsliste, Steckplan und Programm als Datei für jeden Aufbau.
 
 ## Rechnen
 
