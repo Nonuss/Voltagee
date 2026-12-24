@@ -1,11 +1,17 @@
 // Laufzeit für den Arduino Uno R3: Pins, Zeit, Serial, Servo, Display
-import { compileSketch, SketchError } from './sketch.js';
+import { compileSketch, SketchError, SIZE } from './sketch.js';
+import { Hd44780 } from './lcd.js';
+import { bytes, lesbar } from './text.js';
 
 export const PWM_PERIOD = { 3: 2040, 9: 2040, 10: 2040, 11: 2040, 5: 1024, 6: 1024 }; // µs: 490 Hz und 977 Hz
 const pinLabel = (n) => (n < 14 ? n : `A${n - 14}`);
 export const pinName = (n) => (n < 14 ? `D${n}` : `A${n - 14}`);
 
 const trunc32 = (x) => x | 0;
+const zch = (c) => (typeof c === 'number' ? String.fromCharCode(c & 255) : c);
+const klein = (s) => s.replace(/[A-Z]/g, (c) => c.toLowerCase()), gross = (s) => s.replace(/[a-z]/g, (c) => c.toUpperCase());
+const vgl = (a, b) => { for (let i = 0; ; i++) { const x = i < a.length ? a.charCodeAt(i) : 0, y = i < b.length ? b.charCodeAt(i) : 0; if (x !== y || !x) return x - y; } };
+const FAKTEN = new DataView(new ArrayBuffer(4));
 
 export class Uno {
   constructor() {
@@ -17,11 +23,14 @@ export class Uno {
     this.schritt = false; // Programm hält an jeder Zeile an, die Schaltung läuft weiter
     this.S = {
       length: (s) => s.length, toInt: (s) => trunc32(parseInt(s, 10) || 0), toFloat: (s) => Math.fround(parseFloat(s) || 0),
-      charAt: (s, i) => this.charAt(s, i), indexOf: (s, c) => s.indexOf(typeof c === 'number' ? String.fromCharCode(c) : c),
-      substring: (s, a, b) => s.substring(a, b), equals: (a, b) => (a === b ? 1 : 0), equalsIgnoreCase: (a, b) => (a.toLowerCase() === b.toLowerCase() ? 1 : 0),
-      startsWith: (a, b) => (a.startsWith(b) ? 1 : 0), endsWith: (a, b) => (a.endsWith(b) ? 1 : 0), lastIndexOf: (s, c) => s.lastIndexOf(typeof c === 'number' ? String.fromCharCode(c) : c), c_str: (s) => s,
-      trim: (s) => s.trim(), toUpperCase: (s) => s.toUpperCase(), toLowerCase: (s) => s.toLowerCase(), replace: (s, a, b) => (a ? s.split(a).join(b) : s), concat: (s, a) => s + a,
+      charAt: (s, i) => this.charAt(s, i), indexOf: (s, c, a = 0) => ((a &= 65535) >= s.length ? -1 : s.indexOf(zch(c), a)),
+      substring: (s, a, b = 65535) => s.substring(a & 65535, b & 65535), equals: (a, b) => (a === b ? 1 : 0), equalsIgnoreCase: (a, b) => (klein(a) === klein(b) ? 1 : 0),
+      startsWith: (a, b, i = 0) => (a.startsWith(b, i & 65535) && (i & 65535) + b.length <= a.length ? 1 : 0), endsWith: (a, b) => (a.endsWith(b) ? 1 : 0), c_str: (s) => s,
+      lastIndexOf: (s, c, a) => { const z = zch(c); if (!z || !s) return -1; if (a !== undefined) { a &= 65535; if (a >= s.length) { if (typeof c === 'number') return -1; a = s.length - 1; } } return s.lastIndexOf(z, a ?? Infinity); },
+      compareTo: (a, b) => vgl(a, b), reserve: () => 1, setCharAt: (s, i, c) => ((i &= 65535) < s.length ? s.slice(0, i) + zch(c) + s.slice(i + 1) : s), remove: (s, i, n = 65535) => ((i &= 65535) < s.length ? s.slice(0, i) + s.slice(i + (n & 65535)) : s),
+      trim: (s) => s.replace(/^[ \t-\r]+|[ \t-\r]+$/g, ''), toUpperCase: gross, toLowerCase: klein, replace: (s, a, b) => (a ? s.split(a).join(b) : s), concat: (s, a) => s + a,
     };
+    this.ep = new Uint8Array(1024).fill(255); // EEPROM: behält seine Werte bei Reset und neuem Programm
     this.reset();
   }
   reset() {
@@ -30,6 +39,7 @@ export class Uno {
     this.dirty = false; this.poll = false; this.seed = 1; this.changed = true;
     this.flipAt = undefined; this.rx = []; this.tx = 0; this.baud = 0; this.halted = null;
     this.lcd = null; this.stop = null; this.pause = 0; this.tat = [];
+    this.st = {}; this.epFrei = 0; this.warte = 1e6; this.intern = false; this.intr = null; this.haupt = null; this.sperre = false; this.dec = new TextDecoder();
     this.gen = this.program && !this.error ? this.start() : null;
   }
   start() {
@@ -50,6 +60,7 @@ export class Uno {
     this.simUs = now; this.limit = limit;
     if (!this.gen || this.stop) return;
     if (this.us < now - 1e6) this.us = now;
+    if (this.intr) this._irq(now);
     let guard = 0;
     while (this.poll || this.us <= now + 1e-6) {
       this.poll = false;
@@ -59,19 +70,35 @@ export class Uno {
         if (!e.friendly) console.error(e);
         this.gen = null; return;
       }
-      if (r.done) { this.gen = null; return; }
+      if (r.done) {
+        if (!this.haupt) { this.gen = null; return; }
+        const h = this.haupt; this.haupt = null; this.gen = h.gen; this.us = Math.max(h.us, this.us); this.poll = h.poll; this.depth = h.depth; this._irq(now); if (this.dirty) return; continue;
+      }
       if (this.stop) return;
       if (this.poll || this.dirty || ++guard > 20000) return;
     }
   }
+  // Interrupts an Pin 2 und 3: Flanke merken, Hauptprogramm kurz beiseitelegen, Funktion ausführen, weiter
+  _irq(now) {
+    if (!this.intr) return;
+    for (const q of this.intr) { if (!q) continue; const x = this._dig(q.pin); if (x !== q.alt) { if (q.art === 1 || (q.art === 2 && !x) || (q.art === 3 && x)) q.da = true; q.alt = x; } }
+    if (this.haupt || this.sperre || !this.gen) return;
+    const q = this.intr.find((y) => y?.da); if (!q) return;
+    q.da = false; this.haupt = { gen: this.gen, us: this.us, poll: this.poll, depth: this.depth }; this.us = now + 5; this.poll = false; this.gen = q.f(); this.sag([`Pin ${q.pin}`, 'unterbricht das Programm']);
+  }
+  *attachInterrupt(nr, f, art) { if (nr !== 0 && nr !== 1) this.fail(`Interrupt ${nr} gibt es am Uno nicht. Nur Pin 2 und 3 können das. Schreib digitalPinToInterrupt(2).`); yield* this._sync(6, true); const pin = nr + 2; (this.intr ||= [null, null])[nr] = { pin, f, art, alt: this._dig(pin), da: false }; }
+  detachInterrupt(nr) { if (this.intr && (nr === 0 || nr === 1)) this.intr[nr] = null; }
+  digitalPinToInterrupt(n) { return n === 2 ? 0 : n === 3 ? 1 : -1; }
+  noInterrupts() { this.sperre = true; }
+  *interrupts() { this.sperre = false; yield* this._sync(1, true); }
   nextWake() { return this.gen && !this.stop ? this.us : Infinity; }
   // Schrittlauf: anhalten, Variablen lesen, weiter. Die Uhr des Programms steht, solange es angehalten ist.
   *halt(line, vars) {
     const V = []; for (const [n, ty, f] of vars) { try { const x = f(); V.push([n, Array.isArray(x) ? this._feld(x, ty) : this._zeig(x, ty)]); } catch { /* gibt es an dieser Stelle noch nicht */ } }
     this.stop = { line, vars: V, tat: this.tat }; this.tat = []; yield;
   }
-  _zeig(x, ty) { return ty === 'bool' ? (x ? 'true' : 'false') : ty === 'str' || ty === 'cstr' ? `"${x}"` : ty === 'char' ? (x > 31 && x < 127 ? `'${String.fromCharCode(x)}'` : String(x)) : this.fmt(x, ty); }
-  _feld(a, ty) { if (ty === 'char' && !Array.isArray(a[0])) return `"${this.cs(a)}"`; const L = a.slice(0, 12).map((x) => (Array.isArray(x) ? this._feld(x, ty) : this._zeig(x, ty))); return `${L.join(', ')}${a.length > 12 ? ', …' : ''}`; }
+  _zeig(x, ty) { return ty === 'bool' ? (x ? 'true' : 'false') : ty === 'str' || ty === 'cstr' ? `"${lesbar(x)}"` : ty.startsWith('S:') ? `{${this.st[ty.slice(2)].map(([n, t, e]) => `${n}: ${t === 'arr' ? this._feld(x[`f_${n}`], e) : SIZE[t] || t === 'str' ? this._zeig(x[`f_${n}`], t) : '…'}`).join(', ')}}` : ty === 'char' ? (x > 31 && x < 127 ? `'${String.fromCharCode(x)}'` : String(x)) : this.fmt(x, ty); }
+  _feld(a, ty) { if (ty === 'char' && !Array.isArray(a[0])) return `"${lesbar(this.cs(a))}"`; const L = a.slice(0, 12).map((x) => (Array.isArray(x) ? this._feld(x, ty) : this._zeig(x, ty))); return `${L.join(', ')}${a.length > 12 ? ', …' : ''}`; }
   weiter() { if (!this.stop) return; this.stop = null; const d = this.simUs - this.us; if (d > 0) { this.us += d; this.pause += d; } }
   sag(t) { if (this.schritt) this.tat.push(t); }
   bed(x, text) { this.tat.push([text, x ? 'stimmt' : 'stimmt nicht']); return x; }
@@ -143,7 +170,7 @@ export class Uno {
     if (n < 6) n += 14;
     if (!(n >= 14 && n < 20)) this.fail('analogRead geht nur an den Pins A0 bis A5.');
     yield* this._sync(112);
-    const ref = this.vref();
+    const ref = this.intern ? 1.1 : this.vref();
     const u = this.sense(n), x = Math.max(0, Math.min(1023, Math.floor((u / ref) * 1024))); this.sag([`Pin ${pinLabel(n)} gemessen`, `${x}, das sind ${Math.max(0, u).toFixed(2).replace('.', ',')} V`]); return x;
   }
   // Wie in der Arduino-Bibliothek: je Bit Daten anlegen, Takt hoch, Takt tief
@@ -157,7 +184,8 @@ export class Uno {
     for (let i = 0; i < 8; i++) { yield* this.digitalWrite(c, 1); const b = yield* this.digitalRead(d); v |= b << (o ? 7 - i : i); yield* this.digitalWrite(c, 0); yield* this._sync(3.5); }
     this.schritt = s; this.sag(['Hereingeschoben', String(v)]); return v;
   }
-  *delay(ms) { this.sag(['Gewartet', ms >= 1000 ? `${String(ms / 1000).replace('.', ',')} s` : `${ms} ms`]); this.us += ms * 1000; yield; }
+  analogReference(m) { if (m === 0) this.fail('Für EXTERNAL braucht der Pin AREF eine eigene Spannung. Das bildet Voltagee nicht nach.'); this.intern = m === 3; }
+  *delay(ms) { if (this.haupt && ms > 0) this.fail('In einer Interrupt-Funktion steht die Uhr still. delay() würde dort hängen bleiben. Merk dir nur etwas und erledige den Rest in loop().'); this.sag(['Gewartet', ms >= 1000 ? `${String(ms / 1000).replace('.', ',')} s` : `${ms} ms`]); this.us += ms * 1000; yield; }
   *delayMicroseconds(u) { this.us += u; yield; }
   millis() { const m = Math.floor((this.us - this.pause) / 1000) >>> 0; this.sag(['millis()', `${m}`]); return m; }
   micros() { return (Math.floor((this.us - this.pause) / 4) * 4) >>> 0; }
@@ -169,6 +197,7 @@ export class Uno {
     this._set(p, { mode: 1, pwm: null, out: 0, tone: { f, t0: p.tone && p.tone.end > this.us && p.tone.f === f ? p.tone.t0 : this.us, end: d ? this.us + d * 1000 : Infinity } });
   }
   *noTone(n) { const p = this._pin(n); yield* this._sync(10, true); this._set(p, { tone: null, out: 0 }); }
+  pulseInLong(n, v, t) { return this.pulseIn(n, v, t); }
   *pulseIn(n, val, timeout = 1000000) {
     this._pin(n); yield* this._sync(4);
     const start = this.simUs, want = val ? 1 : 0;
@@ -195,12 +224,15 @@ export class Uno {
   pow(a, b) { return a ** b; } sqrt(x) { return Math.sqrt(x); } sin(x) { return Math.sin(x); } cos(x) { return Math.cos(x); } tan(x) { return Math.tan(x); }
   exp(x) { return Math.exp(x); } log(x) { return Math.log(x); } log10(x) { return Math.log10(x); }
   floor(x) { return Math.floor(x); } ceil(x) { return Math.ceil(x); } fabs(x) { return Math.abs(x); }
+  atan(x) { return Math.atan(x); } atan2(a, b) { return Math.atan2(a, b); } asin(x) { return Math.asin(x); } acos(x) { return Math.acos(x); } fmod(a, b) { return a % b; } trunc(x) { return Math.trunc(x); } hypot(a, b) { return Math.hypot(a, b); }
+  radians(x) { return x * Math.fround(Math.PI / 180); } degrees(x) { return x * Math.fround(180 / Math.PI); } isinf(x) { return x === Infinity ? 1 : x === -Infinity ? -1 : 0; }
   bitRead(x, n) { return (x >>> n) & 1; } bit(n) { return 1 << n; }
   round(x) { return trunc32(x >= 0 ? x + 0.5 : x - 0.5); }
   lround(x) { return this.round(x); } isnan(x) { return Number.isNaN(x) ? 1 : 0; } lowByte(x) { return x & 255; } highByte(x) { return (x >> 8) & 255; }
   // Text in char-Feldern, wie am Uno mit einer 0 am Ende
   cs(a) { let s = ''; for (const c of a) { if (!c) break; s += String.fromCharCode(c & 255); } return s; }
-  strcmp(a, b) { return a === b ? 0 : a < b ? -1 : 1; } strlen(s) { return s.length; }
+  strcmp(a, b) { return vgl(a, b); } atoi(s) { return (trunc32(parseInt(s, 10) || 0) << 16) >> 16; } atol(s) { return trunc32(parseInt(s, 10) || 0); } atof(s) { return Math.fround(parseFloat(s) || 0); } strcpy(a, s) { this._hinein(a, s); return s; } strcat(a, s) { const t = this.cs(a) + s; this._hinein(a, t); return t; }
+  itoa(v, a, b) { const s = b === 10 ? String(v) : (v & 65535).toString(b); this._hinein(a, s); return s; } strlen(s) { return s.length; }
   _hinein(a, s) { if (s.length + 1 > a.length) this.fail(`Der Text braucht mit dem Abschluss ${s.length + 1} Plätze, das Feld hat nur ${a.length}. Mach es größer.`); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); a[s.length] = 0; }
   dtostrf(x, w, n, a) { const s = x.toFixed(Math.max(0, n)); this._hinein(a, w < 0 ? s.padEnd(-w) : s.padStart(w)); return this.cs(a); }
   sprintf(a, size, f, L) {
@@ -222,6 +254,10 @@ export class Uno {
     if (size) { const n = Math.min(size, a.length) - 1; this._hinein(a, s.slice(0, Math.max(0, n))); } else this._hinein(a, s);
     return s.length;
   }
+  isAlphaNumeric(c) { return this.isAlpha(c) || this.isDigit(c); } isAscii(c) { return c >= 0 && c < 128 ? 1 : 0; } isWhitespace(c) { return c === 32 || c === 9 ? 1 : 0; } isSpace(c) { return c === 32 || (c >= 9 && c <= 13) ? 1 : 0; } isControl(c) { return (c >= 0 && c < 32) || c === 127 ? 1 : 0; }
+  isGraph(c) { return c > 32 && c < 127 ? 1 : 0; } isPrintable(c) { return c > 31 && c < 127 ? 1 : 0; } isPunct(c) { return this.isGraph(c) && !this.isAlphaNumeric(c) ? 1 : 0; } isUpperCase(c) { return c >= 65 && c <= 90 ? 1 : 0; } isLowerCase(c) { return c >= 97 && c <= 122 ? 1 : 0; } isHexadecimalDigit(c) { return this.isDigit(c) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102) ? 1 : 0; }
+  tolower(c) { return this.toLowerCase(c); } toupper(c) { return this.toUpperCase(c); }
+  toLowerCase(c) { return this.isUpperCase(c) ? c + 32 : c; } toUpperCase(c) { return this.isLowerCase(c) ? c - 32 : c; }
   isDigit(c) { return c >= 48 && c <= 57 ? 1 : 0; } isAlpha(c) { return (c >= 65 && c <= 90) || (c >= 97 && c <= 122) ? 1 : 0; }
 
   arr(dims, init, zero) {
@@ -229,14 +265,42 @@ export class Uno {
       const n = dims[d] ?? (src ? src.length : 0);
       if (src && src.length > n) this.fail(`Das Feld hat ${n} Plätze, es stehen aber ${src.length} Werte darin.`);
       if (n > 2048) this.fail('Das Feld ist zu groß. Der Uno hat nur 2 Kilobyte Arbeitsspeicher.');
-      return Array.from({ length: n }, (_, i) => (d + 1 < dims.length ? make(d + 1, src?.[i]) : src?.[i] ?? zero));
+      return Array.from({ length: n }, (_, i) => (d + 1 < dims.length ? make(d + 1, src?.[i]) : src?.[i] ?? (typeof zero === 'function' ? zero() : zero)));
     };
     return make(0, init);
   }
   ix(a, i) { if (!(i >= 0 && i < a.length)) this.fail(`Platz ${i} gibt es in diesem Feld nicht. Erlaubt sind 0 bis ${a.length - 1}.`); return i; }
+  // struct: kopieren, Größe in Byte, Werte in den EEPROM und zurück
+  cp(x) { if (Array.isArray(x)) return x.map((y) => this.cp(y)); if (x && typeof x === 'object' && !x.attach) { const o = {}; for (const k in x) o[k] = this.cp(x[k]); return o; } return x; }
+  gr(ty, x) { if (Array.isArray(x)) return x.length * (x.length ? this.gr(ty, x[0]) : 0); if (ty.startsWith('S:')) return this.st[ty.slice(2)].reduce((n, [f, t, e]) => n + this.gr(t === 'arr' ? e : t, x[`f_${f}`]), 0); return SIZE[ty] ?? 1; }
+  ea(a) { if (!(a >= 0 && a < 1024)) this.fail(`Adresse ${a} gibt es im EEPROM nicht. Erlaubt sind 0 bis 1023.`); return a; }
+  // Jedes Schreiben dauert laut Datenblatt 3,4 ms. Das Programm läuft gleich weiter, erst der nächste Zugriff muss warten.
+  epWarten() { this.us = Math.max(this.us + 2, this.epFrei || 0); }
+  *epSchreib(a, v) { this.ea(a); this.epWarten(); this.ep[a] = v; this.epFrei = this.us + 3400; yield; }
+  *_byte(a, v) { this.ea(a); this.epWarten(); if (this.ep[a] !== v) yield* this.epSchreib(a, v); return a + 1; }
+  *eput(a, x, ty) {
+    if (Array.isArray(x)) { for (const y of x) a = yield* this.eput(a, y, ty); return a; }
+    if (ty.startsWith('S:')) { for (const [f, t, e] of this.st[ty.slice(2)]) a = yield* this.eput(a, x[`f_${f}`], t === 'arr' ? e : t); return a; }
+    const n = SIZE[ty]; if (ty === 'str' || !n) this.fail('Einen String kann der EEPROM nicht speichern, nur Zahlen und char-Felder.');
+    if (ty === 'f') FAKTEN.setFloat32(0, x, true); else FAKTEN.setInt32(0, x, true); for (let i = 0; i < n; i++) a = yield* this._byte(a, FAKTEN.getUint8(i)); return a;
+  }
+  eget(a, x, ty) { // liefert [Wert, nächste Adresse], Felder und struct werden an Ort und Stelle gefüllt
+    if (Array.isArray(x)) { for (let i = 0; i < x.length; i++) [x[i], a] = this.eget(a, x[i], ty); return [x, a]; }
+    if (ty.startsWith('S:')) { for (const [f, t, e] of this.st[ty.slice(2)]) [x[`f_${f}`], a] = this.eget(a, x[`f_${f}`], t === 'arr' ? e : t); return [x, a]; }
+    const n = SIZE[ty]; if (ty === 'str' || !n) this.fail('Einen String kann der EEPROM nicht speichern, nur Zahlen und char-Felder.');
+    FAKTEN.setInt32(0, 0); for (let i = 0; i < n; i++) FAKTEN.setUint8(i, this.ep[this.ea(a + i)]);
+    return [{ f: () => FAKTEN.getFloat32(0, true), i16: () => FAKTEN.getInt16(0, true), u16: () => FAKTEN.getUint16(0, true), i32: () => FAKTEN.getInt32(0, true), u32: () => FAKTEN.getUint32(0, true), u8: () => FAKTEN.getUint8(0), bool: () => (FAKTEN.getUint8(0) ? 1 : 0), i8: () => FAKTEN.getInt8(0), char: () => FAKTEN.getInt8(0) }[ty](), a + n];
+  }
+  get EEPROM() {
+    const rt = this;
+    return (this._eep ||= { read: (a) => { rt.ea(a); rt.epWarten(); return rt.ep[a]; }, length: () => 1024, *write(a, v) { yield* rt.epSchreib(a, v & 255); }, *update(a, v) { yield* rt._byte(a, v & 255); } });
+  }
+  // Referenz auf eine einfache Variable: Die Funktion liest und schreibt das Original
+  ref(o, k) { return { get v() { return o[k]; }, set v(x) { o[k] = x; } }; }
   sizeof(a, s) { return Array.isArray(a[0]) ? a.length * this.sizeof(a[0], s) : a.length * s; }
   charAt(s, i) { return i < s.length ? s.charCodeAt(i) : 0; }
-  str(v, ty) { return this.fmt(v, ty); }
+  // String(zahl, HEX) schreibt klein und rechnet int mit 16 Bit, anders als Serial.print
+  str(v, ty, b) { if (b === undefined || b === 10 || ty === 'f' || ty === 'str' || ty === 'cstr') return this.fmt(v, ty, b); return b < 2 ? '' : (ty === 'i32' || ty === 'u32' ? v >>> 0 : v & 65535).toString(b); }
   fmt(v, ty, arg) {
     if (ty === 'str' || ty === 'cstr') return v;
     if (ty === 'char') return String.fromCharCode(v & 255);
@@ -245,10 +309,11 @@ export class Uno {
     return String(v);
   }
   *_print(s) {
-    if (!this.baud) return; if (s.trim()) this.sag(['Gesendet', s.trim().slice(0, 40)]);
+    if (!this.baud) return; if (s.trim()) this.sag(['Gesendet', lesbar(s).trim().slice(0, 40)]);
     this.tx = Math.max(this.tx, this.us) + (s.length * 1e7) / this.baud;
     const over = this.tx - this.us - (64 * 1e7) / this.baud;
     if (over > 0) { this.us += over; yield; }
+    s = this.dec.decode(Uint8Array.from(s, (c) => c.charCodeAt(0) & 255), { stream: true });
     const last = this.serial.at(-1);
     if (last && last.s.length < 400) last.s += s; else this.serial.push({ s });
     if (this.serial.length > 200) this.serial.splice(0, 100);
@@ -257,19 +322,20 @@ export class Uno {
   get Serial() {
     if (this._ser) return this._ser;
     const rt = this;
-    const next = function* () { const t0 = rt.us; while (!rt.rx.length) { if (rt.us - t0 > 1e6) return -1; rt.us += 1000; yield; } return rt.rx.shift(); };
+    const next = function* () { const t0 = rt.us; while (!rt.rx.length) { if (rt.us - t0 > rt.warte) return -1; rt.us += 1000; yield; } return rt.rx.shift(); };
     return (this._ser = {
       begin(b) { rt.baud = b; },
       *print(v, ty, a) { yield* rt._print(rt.fmt(v, ty, a)); },
       *println(v, ty, a) { yield* rt._print((ty ? rt.fmt(v, ty, a) : '') + '\n'); },
       *write(v) { yield* rt._print(typeof v === 'number' ? String.fromCharCode(v & 255) : v); },
-      available: () => rt.rx.length, read: () => (rt.rx.length ? rt.rx.shift() : -1), flush() {}, setTimeout() {},
+      available: () => rt.rx.length, read: () => (rt.rx.length ? rt.rx.shift() : -1), peek: () => (rt.rx.length ? rt.rx[0] : -1), flush() {}, end() { rt.baud = 0; }, setTimeout(ms) { rt.warte = ms * 1000; },
+      *parseFloat() { let c = yield* next(); while (c >= 0 && c !== 45 && c !== 46 && !(c >= 48 && c <= 57)) c = yield* next(); let s = ''; while (c >= 0) { s += String.fromCharCode(c); if (!rt.rx.length) { const t0 = rt.us; while (!rt.rx.length && rt.us - t0 <= rt.warte) { rt.us += 1000; yield; } if (!rt.rx.length) break; } c = rt.rx[0]; if ((c >= 48 && c <= 57) || (c === 46 && !s.includes('.'))) rt.rx.shift(); else break; } return Math.fround(parseFloat(s) || 0); },
       *parseInt() { let c = yield* next(); while (c >= 0 && c !== 45 && !(c >= 48 && c <= 57)) c = yield* next(); let s = ''; while (c === 45 || (c >= 48 && c <= 57)) { s += String.fromCharCode(c); if (!rt.rx.length) break; c = rt.rx[0]; if (c >= 48 && c <= 57) rt.rx.shift(); else break; } return trunc32(parseInt(s, 10) || 0); },
       *readString() { let s = '', c; while ((c = yield* next()) >= 0) s += String.fromCharCode(c); return s; },
       *readStringUntil(e) { let s = '', c; while ((c = yield* next()) >= 0 && c !== e) s += String.fromCharCode(c); return s; },
     });
   }
-  sendSerial(s) { for (const c of s) this.rx.push(c.charCodeAt(0) & 255); if (this.rx.length > 64) this.rx.length = 64; }
+  sendSerial(s) { for (const c of bytes(s)) this.rx.push(c.charCodeAt(0) & 255); if (this.rx.length > 64) this.rx.length = 64; }
   newServo() {
     const rt = this;
     return {
@@ -284,16 +350,21 @@ export class Uno {
   }
   newLCD(addr, cols, rows) {
     const rt = this;
-    const l = (this.lcd = { addr, cols, rows, on: false, light: true, da: false, x: 0, y: 0, buf: Array.from({ length: rows }, () => Array(cols).fill(' ')) });
-    const put = (s) => { for (const c of s) { if (l.y < rows && l.x < cols) l.buf[l.y][l.x] = c; l.x++; } };
+    const l = (this.lcd = Object.assign(new Hd44780(), { addr, cols, rows, light: true, da: false }));
+    // Die Befehle sind dieselben Bytes, die auch die echte Bibliothek schickt. Die Zeiten sind am übersetzten Programm gemessen, init() wartet dort über eine Sekunde.
+    const bef = (v) => { l.befehl(v); rt.us += 396; }, dat = (v) => { l.daten(v & 255); rt.us += 396; }; let ctl = 4, art = 2;
+    const anz = (bit, an) => { ctl = an ? ctl | bit : ctl & ~bit; bef(8 | ctl); }, modus = (bit, an) => { art = an ? art | bit : art & ~bit; bef(4 | art); };
+    const zeile = [0, 64, 20, 84];
     return {
-      // Die Zeiten sind am übersetzten Programm mit der echten Bibliothek gemessen. init() wartet dort über eine Sekunde.
-      *init() { rt.us += 50000; yield; l.light = false; rt.us += 1016000; yield; l.on = l.da = true; l.buf.forEach((r) => r.fill(' ')); l.x = l.y = 0; },
-      *display() { l.on = true; rt.us += 396; }, *noDisplay() { l.on = false; rt.us += 396; }, *noCursor() { rt.us += 396; }, *noBlink() { rt.us += 396; },
+      *init() { rt.us += 50000; yield; l.light = false; rt.us += 1016000; yield; ctl = 4; art = 2; const u = rt.us; [40, 12, 1, 6, 2].forEach(bef); rt.us = u; l.da = true; },
+      *display() { anz(4, true); }, *noDisplay() { anz(4, false); }, *cursor() { anz(2, true); }, *noCursor() { anz(2, false); }, *blink() { anz(1, true); }, *noBlink() { anz(1, false); },
+      *scrollDisplayLeft() { bef(24); }, *scrollDisplayRight() { bef(28); }, *leftToRight() { modus(2, true); }, *rightToLeft() { modus(2, false); }, *autoscroll() { modus(1, true); }, *noAutoscroll() { modus(1, false); },
       *backlight() { l.light = true; rt.us += 60; }, *noBacklight() { l.light = false; rt.us += 60; }, *setBacklight(v) { l.light = !!v; rt.us += 60; },
-      *clear() { l.buf.forEach((r) => r.fill(' ')); l.x = l.y = 0; rt.us += 2400; yield; }, *home() { l.x = l.y = 0; rt.us += 2400; yield; },
-      *setCursor(x, y) { l.x = x; l.y = y; rt.us += 396; },
-      *print(v, ty, a) { const s = rt.fmt(v, ty, a); put(s); rt.us += 396 * s.length; yield; },
+      *clear() { bef(1); rt.us += 2004; yield; }, *home() { bef(2); rt.us += 2004; yield; },
+      *setCursor(x, y) { x &= 255; y &= 255; if (y > rows) y = rows - 1; bef(128 | (x + (zeile[y] ?? 0))); },
+      *createChar(n, f) { if (f.length < 8) rt.fail(`Ein eigenes Zeichen hat 8 Reihen, hier stehen nur ${f.length}.`); bef(64 | ((n & 7) << 3)); for (let i = 0; i < 8; i++) dat(f[i]); yield; },
+      *write(v) { dat(v); yield; },
+      *print(v, ty, a) { for (const c of rt.fmt(v, ty, a)) dat(c.charCodeAt(0)); yield; },
     };
   }
 }

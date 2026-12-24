@@ -86,12 +86,14 @@ Beim NPN PN2222A und BC547 heißen die Anschlüsse immer c, b und e, Voltagee ke
 Voltagee versteht einen Teil von C++. Zahlen verhalten sich wie am Uno: \`int\` hat 16 Bit, für \`millis()\` nimm \`unsigned long\`.
 
 - Funktionen: ${[...BEFEHLE.funktionen, 'abs', 'min', 'max', 'sq', 'constrain', 'sizeof'].map((x) => `\`${x}\``).join(', ')}
-- Bibliotheken: \`Servo.h\`, \`LiquidCrystal_I2C.h\`, \`Wire.h\`
+- Bibliotheken: \`Servo.h\`, \`LiquidCrystal_I2C.h\`, \`EEPROM.h\`, \`Wire.h\`
 ${Object.entries(BEFEHLE.klassen).map(([k, v]) => `- ${k}: ${v.map((x) => `\`${x}\``).join(', ')}`).join('\n')}
-- Erlaubt sind eigene Funktionen mit Vorgabewerten, Felder, \`enum\`, \`switch\`, \`static\`, \`constexpr\`, \`auto\`, \`const char*\` für Text, \`for (int x : feld)\` und einfache \`#define\`.
+- Erlaubt sind eigene Funktionen mit Vorgabewerten und Referenzen wie \`int &x\`, Felder, \`struct\` ohne eigene Funktionen darin, \`typedef\`, \`enum\`, \`switch\`, \`static\`, \`constexpr\`, \`auto\`, \`const char*\` für Text, \`for (int x : feld)\`, \`#define\` mit und ohne Klammern und \`#ifdef\`.
 - Text und Zahl verbindest du mit \`String("Wert: ") + zahl\`, nie mit \`"Wert: " + zahl\`.
-- Nicht erlaubt sind andere Zeiger, Referenzen, \`struct\`, \`class\`, \`enum class\`, Makros mit Klammern, Interrupts und andere Bibliotheken.
-- Umlaute auf dem LCD vermeiden, das echte Display zeigt sie falsch an.
+- Interrupts gehen an D2 und D3 mit \`attachInterrupt(digitalPinToInterrupt(2), funktion, FALLING)\`. Variablen, die darin geändert werden, brauchen \`volatile\`. In der Funktion kein \`delay\`.
+- Eigene Zeichen am LCD: \`byte herz[8] = {…}; lcd.createChar(0, herz); lcd.write(0);\` nach \`createChar\` immer zuerst \`setCursor\`. In den Proben erscheinen sie als ◆.
+- Nicht erlaubt sind andere Zeiger, \`class\`, \`enum class\`, \`PROGMEM\` und andere Bibliotheken.
+- Umlaute auf dem LCD vermeiden, das echte Display zeigt sie falsch an. Das Gradzeichen ist \`(char)223\`.
 
 ## Prüfen
 

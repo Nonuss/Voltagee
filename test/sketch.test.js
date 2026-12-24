@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { Uno } from '../src/core/uno.js';
 
 function run(code, ms = 100, setup) {
@@ -108,4 +109,41 @@ test('Das Display braucht so lang wie mit der echten Bibliothek', () => {
 test('Der allererste Messwert nach dem Start stimmt schon', async () => {
   const { Sim } = await import('../src/core/sim.js'), { project } = await import('../src/projects/index.js'), c = project('dimmer').make().c, s = new Sim(); c.parts.find((p) => p.type === 'pot').props.pos = 0.5;
   s.setCircuit(c); assert.equal(s.setCode('void setup() { Serial.begin(9600); Serial.println(analogRead(A0)); }\nvoid loop() { }'), null); s.advance(0.3, 5000); const a = parseInt(s.uno.serial.map((x) => x.s).join(''), 10); assert.ok(a > 480 && a < 545, String(a));
+});
+
+// Diese drei Programme liefen, mit avr-gcc übersetzt, auf dem nachgebildeten ATmega328P. Dessen Ausgabe steht in test/echt.
+for (const n of ['text', 'struct', 'eep']) test(`Ausgabe Zeile für Zeile wie am echten Chip: ${n}`, () => {
+  const lies = (e) => readFileSync(new URL(`./echt/${n}.${e}`, import.meta.url), 'utf8');
+  const { e, u, out } = run(lies('ino'), 600); assert.equal(e, undefined); assert.equal(u.halted, null);
+  assert.deepEqual(out.split('\n'), lies('txt').split('\n'));
+});
+const nein = (code, re) => { const u = new Uno(), e = u.load(`${code.includes('void setup') ? code : `void setup(){${code}}`}\nvoid loop(){}`); assert.ok(e, `angenommen: ${code}`); assert.match(e.msg, re); };
+test('Was der echte Übersetzer ablehnt, lehnen wir mit einer verständlichen Meldung ab', () => {
+  nein('String s; if ("a" == s) {}', /links stehen/); nein('String s; if (s == \'a\') {}', /doppelte Anführungszeichen/); nein('String s; bool b = s.startsWith(\'a\');', /doppelten/);
+  nein('#define LED 13;\nvoid setup(){pinMode(LED, OUTPUT);}', /Hinter #define LED steht ein Strichpunkt/); nein('#include <LiquidCrystal.h>\nvoid setup(){}', /LiquidCrystal_I2C/); nein('#include "pitches.h"\nvoid setup(){}', /NOTE_C4/);
+  nein('void g(int &x) {}\nvoid setup(){g(5);}', /Variable/); nein('void g(int &x) {}\nvoid setup(){long l; g(l);}', /Typ int/); nein('struct P {int x;};\nvoid setup(){P p = {1, 2};}', /nur 1 Werte/); nein('struct P {int x;};\nvoid setup(){P p; p.y = 2;}', /hat kein y/);
+  nein('unsigned byte x;', /ohne Vorzeichen/); nein('long long x;', /long long/); nein('void f(){}\nvoid setup(){f;}', /fehlen die Klammern/); nein('EEPROM.write(0, 1);', /EEPROM\.h/); nein('char c = \'ä\';', /zwei Plätze/); nein('#ifdef X\nvoid setup(){}', /#endif/);
+  nein('void f(int x){}\nvoid setup(){attachInterrupt(0, f, CHANGE);}', /leere Klammern/); nein('void f(){}\nvoid setup(){attachInterrupt(0, f(), CHANGE);}', /ohne Klammern/);
+});
+test('Ein Interrupt unterbricht auch ein langes delay', () => {
+  const u = new Uno(); let v = 5; u.sense = () => v;
+  assert.equal(u.load('volatile int n = 0; volatile unsigned long w = 0; void f() { n++; w = millis(); }\nvoid setup() { Serial.begin(115200); pinMode(2, INPUT_PULLUP); attachInterrupt(digitalPinToInterrupt(2), f, FALLING); delay(500); Serial.print(n); Serial.print(" "); Serial.print(w); Serial.print(" "); Serial.print(millis()); }\nvoid loop() {}'), null);
+  for (let t = 0; t < 7e5; t += 500) { v = (t > 1e5 && t < 1.5e5) || (t > 3e5 && t < 3.5e5) ? 0 : 5; for (let i = 0; i < 20; i++) { u.run(t, t + 500); u.dirty = false; } }
+  assert.match(u.serial.map((x) => x.s).join(''), /^2 300 50\d$/);
+});
+test('delay in einem Interrupt hält mit einer Erklärung an', () => {
+  const u = new Uno(); let v = 5; u.sense = () => v; u.load('void f() { delay(10); }\nvoid setup() { attachInterrupt(0, f, FALLING); }\nvoid loop() {}');
+  for (let t = 0; t < 1e5; t += 500) { v = t > 5e4 ? 0 : 5; for (let i = 0; i < 9; i++) { u.run(t, t + 500); u.dirty = false; } } assert.match(u.halted.msg, /Interrupt/);
+});
+test('Der EEPROM behält seine Werte nach Reset und neuem Programm', () => {
+  const { u } = run('#include <EEPROM.h>\nvoid setup(){EEPROM.put(5, 1234);}\nvoid loop(){}'); u.load('#include <EEPROM.h>\nint x;void setup(){Serial.begin(9600);EEPROM.get(5, x);Serial.print(x);}\nvoid loop(){}');
+  for (let t = 0; t < 1e5; t += 500) u.run(t, t + 500); assert.equal(u.serial.map((x) => x.s).join(''), '1234');
+});
+test('Display: eigene Zeichen, Schreibmarke, Schieben und Zeilenumbruch wie der HD44780', () => {
+  const L = (body) => run(`#include <LiquidCrystal_I2C.h>\nLiquidCrystal_I2C lcd(0x27,16,2); byte h[8] = {0,10,31,31,14,4,0,0};\nvoid setup(){lcd.init();lcd.backlight();${body}}\nvoid loop(){}`, 1500).u.lcd;
+  let l = L('lcd.createChar(1, h); lcd.setCursor(2, 0); lcd.write(1); lcd.print((char)223);'); assert.equal(l.zeile(0), `  \ue001°${' '.repeat(12)}`); assert.deepEqual([...l.cg.slice(8, 16)], [0, 10, 31, 31, 14, 4, 0, 0]);
+  l = L('lcd.print("0123456789012345678901234567890123456789Zeile2"); lcd.cursor();'); assert.equal(l.zeile(1), 'Zeile2          '); assert.deepEqual(l.marke(), [6, 1]); assert.ok(l.unter && !l.block);
+  l = L('lcd.print("ABC"); lcd.scrollDisplayLeft();'); assert.equal(l.zeile(0), `BC${' '.repeat(14)}`);
+  l = L('lcd.setCursor(9, 0); lcd.rightToLeft(); lcd.print("123");'); assert.equal(l.zeile(0).trim(), '321'); assert.equal(l.zeile(0).indexOf('3'), 7);
+  l = L('lcd.setCursor(16, 0); lcd.autoscroll(); lcd.print("Lauf");'); assert.equal(l.zeile(0), `${' '.repeat(12)}Lauf`); assert.equal(L('lcd.print("\\\\~");').zeile(0).slice(0, 2), '¥→');
 });

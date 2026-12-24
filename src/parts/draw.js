@@ -2,6 +2,7 @@
 import { U, boardHoles, BOARD, ROWS, RAILS } from '../core/geom.js';
 import { SHAPE, terminals, bodyCenter, isStand, leadCurve } from '../core/terminals.js';
 import { UNO_PINS, ldrR, lcdBild } from '../core/elements.js';
+import { EIGEN } from '../core/lcd.js';
 import { si } from './catalog.js';
 
 export const WIRE = { rot: '#d5382c', schwarz: '#2a2f31', gelb: '#e6b422', gruen: '#2f9a55', blau: '#2c6fc4', orange: '#e27a24', weiss: '#e9ece8', violett: '#7f57b3', braun: '#7d5537', grau: '#8c9594' };
@@ -139,10 +140,13 @@ const fixed = {
   seg7: () => { const X = 40, Y = 60; const seg = { a: 'M22 14H58L52 21H28Z', b: 'M60 16V56L56 60L52 55V23Z', c: 'M60 64V104L52 97V65L56 60Z', d: 'M22 106H58L52 99H28Z', e: 'M20 64V104L28 97V65L24 60Z', f: 'M20 16V56L24 60L28 55V23Z', g: 'M26 60L30 56H50L54 60L50 64H30Z' }; return `<rect class="body" x="-16" y="-12" width="112" height="144" rx="3" fill="#24282a" filter="url(#soft)"/><g transform="translate(${X - 40} 0) skewX(-6) translate(8 0)">${Object.entries(seg).map(([k, d]) => `<path class="s s-${k}" d="${d}" fill="#4a4f4f"/>`).join('')}<circle class="s s-dp" cx="71" cy="103" r="5" fill="#4a4f4f"/></g>${void Y || ''}`; },
   relay: () => `<g transform="translate(40 -66)"><rect class="body" x="-62" y="-66" width="124" height="118" rx="4" fill="#1d5a3a" filter="url(#soft)"/><rect x="-50" y="-58" width="100" height="78" rx="4" fill="#2f6fc4"/><rect x="-50" y="-58" width="100" height="78" rx="4" fill="url(#shade)" opacity=".35"/>${txt(0, -38, 'RELAIS 5 V', 11, '#eaf2ff', 'font-weight="600"')}<g transform="translate(0 -4)" stroke="#eaf2ff" stroke-width="2.4" fill="none" stroke-linecap="round"><path d="M-36 -12h14v20h-14z"/><path d="M-22 -2H-8" stroke-dasharray="2 4"/><path d="M34 -2H22M10 -14h-2M10 10h-2"/><path class="arm" d="M22 -2L9 10"/></g>${['S1', 'S2', 'COM', 'NO', 'NC'].map((t, i) => txt(-40 + i * 20, 40, t, 8.5, '#e5f0ea')).join('')}</g>`,
   sonar: () => `<g transform="translate(30 -72)"><rect class="body" x="-177" y="-64" width="354" height="128" rx="5" fill="#1f5f9c" filter="url(#soft)"/>${[-104, 104].map((x) => `<circle cx="${x}" cy="-4" r="62" fill="url(#metalH)"/><circle cx="${x}" cy="-4" r="53" fill="#22272a"/><circle cx="${x}" cy="-4" r="50" fill="url(#mesh)"/><circle cx="${x}" cy="-4" r="50" fill="none" stroke="#5e676b"/>`).join('')}<rect x="-26" y="-54" width="52" height="16" rx="8" fill="url(#metal)"/>${txt(0, 6, 'HC-SR04', 12, '#e9f3ff')}${['VCC', 'TRIG', 'ECHO', 'GND'].map((t, i) => txt(-30 + i * 20, 57, t, 7, '#e9f3ff')).join('')}</g>`,
-  lcd: () => `<g transform="translate(30 -112)"><rect class="body" x="-316" y="-96" width="632" height="196" rx="5" fill="#1f6b4a" filter="url(#soft)"/><rect x="-280" y="-66" width="560" height="132" rx="4" fill="#1c2022"/><rect class="glass" x="-262" y="-50" width="524" height="100" rx="3" fill="#7f8f3e"/><g class="chars" font-family="Martian Mono Variable, monospace" font-size="27" fill="#1d2a12"><text class="l0" x="-250" y="-10" xml:space="preserve" textLength="500"></text><text class="l1" x="-250" y="33" xml:space="preserve" textLength="500"></text></g>${['GND', 'VCC', 'SDA', 'SCL'].map((t, i) => txt(-30 + i * 20, 92, t, 7.5, '#eaf5ef')).join('')}</g>`,
+  lcd: () => `<g transform="translate(30 -112)"><rect class="body" x="-316" y="-96" width="632" height="196" rx="5" fill="#1f6b4a" filter="url(#soft)"/><rect x="-280" y="-66" width="560" height="132" rx="4" fill="#1c2022"/><rect class="glass" x="-262" y="-50" width="524" height="100" rx="3" fill="#7f8f3e"/><g class="chars" font-family="Martian Mono Variable, monospace" font-size="27" fill="#1d2a12"><text class="l0" x="${LCDX}" y="-10" text-anchor="middle"></text><text class="l1" x="${LCDX}" y="33" text-anchor="middle"></text></g><path class="cg" fill="#1d2a12"/><path class="mk" fill="#1d2a12" opacity="0"/>${['GND', 'VCC', 'SDA', 'SCL'].map((t, i) => txt(-30 + i * 20, 92, t, 7.5, '#eaf5ef')).join('')}</g>`,
   trafo: (p) => { const n1 = 9, n2 = Math.max(3, Math.min(14, Math.round(9 * p.props.ratio))); const coil = (x, n) => Array.from({ length: n }, (_, i) => `<rect x="${x - 17}" y="${40 - (n * 6) / 2 + i * 6}" width="34" height="5.6" rx="2.8" fill="url(#cu)"/>`).join(''); return `<rect class="body" x="16" y="-22" width="88" height="124" rx="3" fill="#6d777b" filter="url(#soft)"/><path d="M20 -22v124M24 -22v124M96 -22v124M100 -22v124" stroke="#59646a"/><rect x="42" y="4" width="36" height="72" fill="var(--mat)"/>${coil(29, n1)}${coil(91, n2)}`; },
 };
 function dip16(name) { return `<rect class="body" x="-14" y="3" width="168" height="54" rx="3" fill="url(#blk)" filter="url(#soft)"/><path d="M-14 22a8 8 0 0 1 0 16" fill="#0f1111"/><circle cx="-4" cy="48" r="3" fill="#565e60"/>${txt(72, 35, name, 14, '#cfd7d8')}`; }
+const LCDX = Array.from({ length: 16 }, (_, i) => r1(-234.4 + 31.25 * i)).join(' ');
+// Eigene Zeichen des Displays, Punkt für Punkt: 5 mal 8 je Platz
+const PUNKTE = (i, r, reihen) => reihen.map((b, y) => [16, 8, 4, 2, 1].map((m, x) => (b & m ? `M${r1(-243.4 + 31.25 * i + x * 3.6)} ${r1((r ? 33 : -10) - 22.4 + y * 3.2)}h3.3v2.9h-3.3z` : '')).join('')).join('');
 const FIXED_LEGS = { npn: 13, pnp: 13, tmp36: 13, rgb: 26, mosfet: 26, relay: 16, sonar: 14, lcd: 14, pot: 12, slide: 8 };
 
 const leads = {
@@ -239,7 +243,11 @@ export function updatePart(g, p, el, st, sim) {
     case 'lcd': {
       const B = st.bild || lcdBild(p, sim);
       set(q(g, '.glass'), 'fill', B.hell ? '#b9e04a' : '#7f8f3e');
-      [0, 1].forEach((i) => { const t = q(g, `.l${i}`), s = B.zeilen[i].trim() ? B.zeilen[i] : ''; if (t.__s !== s) { t.__s = s; t.textContent = s.replace(/ /g, '\u00a0'); if (s) t.setAttribute('textLength', 500); } }); break;
+      [0, 1].forEach((i) => { const t = q(g, `.l${i}`), s = B.zeilen[i].trim() ? B.zeilen[i] : ''; if (t.__s !== s) { t.__s = s; t.textContent = s.replace(/[ \ue000-\ue007]/g, '\u00a0'); } });
+      let d = ''; if (B.eigen) B.zeilen.forEach((z, r) => { for (let i = 0; i < 16; i++) { const k = z.charCodeAt(i) - EIGEN; if (k >= 0 && k < 8) d += PUNKTE(i, r, [...B.eigen.subarray(k * 8, k * 8 + 8)]); } });
+      const cg = q(g, '.cg'), mk = q(g, '.mk'); if (cg.__d !== d) { cg.__d = d; cg.setAttribute('d', d); }
+      const m1 = B.marke ? PUNKTE(...B.marke, B.block && sim.t % 0.8 < 0.4 ? Array(8).fill(31) : B.unter ? [0, 0, 0, 0, 0, 0, 0, 31] : []) : ''; if (mk.__d !== m1) { mk.__d = m1; mk.setAttribute('d', m1); set(mk, 'opacity', m1 ? 1 : 0); }
+      break;
     }
     case 'lab': { const v = sim.volt(el.n[0]) - sim.volt(el.n[1]); const f = (x, d) => x.toFixed(d).replace('.', ','); const a = q(g, '.d1'), b = q(g, '.d2'); a.textContent = `${f(v, 2)} V`; b.textContent = `${f(Math.abs(m[0]), 3)} A${st.cc ? ' CC' : ''}`; break; }
     case 'ac': {

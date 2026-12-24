@@ -6,7 +6,7 @@ Schaltungen mit Arduino und Steckbrett im Browser bauen und zusehen, wie der Str
 
 - **Bauen:** realistisches Steckbrett, Arduino Uno und über 30 Bauteile. Der Helfer sagt, was noch fehlt, und baut es auf Wunsch gleich ein. Freie Stromkreise ohne Arduino gehen genauso.
 - **Strom:** Das Licht geht aus, und du siehst an jeder Stelle, wohin wie viel Strom fließt. Mit Zeitlupe, Messwerten und Oszilloskop.
-- **Nachschlagen:** 54 Begriffe von Spannung bis Induktion, jeder mit bewegtem Bild und Rechenbeispiel.
+- **Nachschlagen:** 60 Begriffe von Spannung bis Induktion, jeder mit bewegtem Bild und Rechenbeispiel.
 
 ## Rechnen
 

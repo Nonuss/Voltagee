@@ -33,7 +33,7 @@ export function select(ids) { const n = new Set(ids); if (n.size === app.sel.siz
 export function setCode(code, quiet) { app.c.code = code; app.codeError = load(code); save(); if (!quiet) emit('code'); emit('compiled'); }
 export function open(c, title = '') {
   if (app.c.parts.length) snapshot();
-  app.c = c; app.title = title; app.sel.clear(); app.guide = null; app.sim.resetAll(); app.codeError = load(c.code); changed(); emit('sel'); emit('code'); emit('compiled'); emit('open');
+  app.c = c; app.title = title; app.sel.clear(); app.guide = null; app.sim.resetAll(); app.sim.uno.ep.fill(255); app.codeError = load(c.code); changed(); emit('sel'); emit('code'); emit('compiled'); emit('open');
 }
 export function setView(v) { if (app.view === v) return; app.view = v; emit('view'); }
 export function setProp(id, k, v, live) {

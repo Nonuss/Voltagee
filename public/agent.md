@@ -146,16 +146,19 @@ Beim NPN PN2222A und BC547 heißen die Anschlüsse immer c, b und e, Voltagee ke
 
 Voltagee versteht einen Teil von C++. Zahlen verhalten sich wie am Uno: `int` hat 16 Bit, für `millis()` nimm `unsigned long`.
 
-- Funktionen: `pinMode`, `digitalWrite`, `digitalRead`, `analogRead`, `analogWrite`, `delay`, `delayMicroseconds`, `tone`, `noTone`, `pulseIn`, `shiftOut`, `shiftIn`, `millis`, `micros`, `random`, `randomSeed`, `map`, `pow`, `sqrt`, `sin`, `cos`, `tan`, `exp`, `log`, `log10`, `floor`, `ceil`, `fabs`, `round`, `isDigit`, `isAlpha`, `bitRead`, `bit`, `lround`, `isnan`, `lowByte`, `highByte`, `bitSet`, `bitClear`, `bitWrite`, `snprintf`, `sprintf`, `strcmp`, `strlen`, `dtostrf`, `abs`, `min`, `max`, `sq`, `constrain`, `sizeof`
-- Bibliotheken: `Servo.h`, `LiquidCrystal_I2C.h`, `Wire.h`
-- Serial: `begin`, `print`, `println`, `available`, `read`, `parseInt`, `readString`, `readStringUntil`, `write`, `flush`, `setTimeout`
+- Funktionen: `pinMode`, `digitalWrite`, `digitalRead`, `analogRead`, `analogWrite`, `delay`, `delayMicroseconds`, `tone`, `noTone`, `pulseIn`, `shiftOut`, `shiftIn`, `millis`, `micros`, `random`, `randomSeed`, `map`, `pow`, `sqrt`, `sin`, `cos`, `tan`, `exp`, `log`, `log10`, `floor`, `ceil`, `fabs`, `round`, `isDigit`, `isAlpha`, `bitRead`, `bit`, `attachInterrupt`, `detachInterrupt`, `digitalPinToInterrupt`, `interrupts`, `noInterrupts`, `analogReference`, `pulseInLong`, `atan`, `atan2`, `asin`, `acos`, `fmod`, `trunc`, `hypot`, `radians`, `degrees`, `isinf`, `isAlphaNumeric`, `isAscii`, `isWhitespace`, `isSpace`, `isControl`, `isGraph`, `isPrintable`, `isPunct`, `isUpperCase`, `isLowerCase`, `isHexadecimalDigit`, `tolower`, `toupper`, `toLowerCase`, `toUpperCase`, `lround`, `isnan`, `lowByte`, `highByte`, `bitSet`, `bitClear`, `bitToggle`, `bitWrite`, `snprintf`, `sprintf`, `strcmp`, `strlen`, `dtostrf`, `strcpy`, `strcat`, `itoa`, `atoi`, `atol`, `atof`, `abs`, `min`, `max`, `sq`, `constrain`, `sizeof`
+- Bibliotheken: `Servo.h`, `LiquidCrystal_I2C.h`, `EEPROM.h`, `Wire.h`
+- Serial: `begin`, `print`, `println`, `available`, `read`, `parseInt`, `parseFloat`, `peek`, `end`, `readString`, `readStringUntil`, `write`, `flush`, `setTimeout`
 - Servo: `attach`, `write`, `writeMicroseconds`, `read`, `detach`, `attached`
-- LiquidCrystal_I2C: `init`, `home`, `display`, `noDisplay`, `setBacklight`, `noCursor`, `noBlink`, `backlight`, `noBacklight`, `clear`, `setCursor`, `print`
-- String: `length`, `toInt`, `toFloat`, `charAt`, `indexOf`, `substring`, `equals`, `equalsIgnoreCase`, `startsWith`, `endsWith`, `lastIndexOf`, `c_str`, `trim`, `toUpperCase`, `toLowerCase`, `replace`, `concat`
-- Erlaubt sind eigene Funktionen mit Vorgabewerten, Felder, `enum`, `switch`, `static`, `constexpr`, `auto`, `const char*` für Text, `for (int x : feld)` und einfache `#define`.
+- LiquidCrystal_I2C: `init`, `home`, `display`, `noDisplay`, `setBacklight`, `noCursor`, `noBlink`, `cursor`, `blink`, `scrollDisplayLeft`, `scrollDisplayRight`, `autoscroll`, `noAutoscroll`, `leftToRight`, `rightToLeft`, `createChar`, `write`, `backlight`, `noBacklight`, `clear`, `setCursor`, `print`
+- EEPROM: `read`, `write`, `update`, `length`, `get`, `put`
+- String: `length`, `toInt`, `toFloat`, `charAt`, `indexOf`, `substring`, `equals`, `equalsIgnoreCase`, `startsWith`, `compareTo`, `reserve`, `endsWith`, `lastIndexOf`, `c_str`, `trim`, `toUpperCase`, `toLowerCase`, `replace`, `concat`, `setCharAt`, `remove`
+- Erlaubt sind eigene Funktionen mit Vorgabewerten und Referenzen wie `int &x`, Felder, `struct` ohne eigene Funktionen darin, `typedef`, `enum`, `switch`, `static`, `constexpr`, `auto`, `const char*` für Text, `for (int x : feld)`, `#define` mit und ohne Klammern und `#ifdef`.
 - Text und Zahl verbindest du mit `String("Wert: ") + zahl`, nie mit `"Wert: " + zahl`.
-- Nicht erlaubt sind andere Zeiger, Referenzen, `struct`, `class`, `enum class`, Makros mit Klammern, Interrupts und andere Bibliotheken.
-- Umlaute auf dem LCD vermeiden, das echte Display zeigt sie falsch an.
+- Interrupts gehen an D2 und D3 mit `attachInterrupt(digitalPinToInterrupt(2), funktion, FALLING)`. Variablen, die darin geändert werden, brauchen `volatile`. In der Funktion kein `delay`.
+- Eigene Zeichen am LCD: `byte herz[8] = {…}; lcd.createChar(0, herz); lcd.write(0);` nach `createChar` immer zuerst `setCursor`. In den Proben erscheinen sie als ◆.
+- Nicht erlaubt sind andere Zeiger, `class`, `enum class`, `PROGMEM` und andere Bibliotheken.
+- Umlaute auf dem LCD vermeiden, das echte Display zeigt sie falsch an. Das Gradzeichen ist `(char)223`.
 
 ## Prüfen
 

@@ -562,7 +562,7 @@ class UnoEl extends El {
       }
     }
   }
-  get maxDt() { return this.conn.some((c, k) => c && this.uno.pins[k].mode === 0) ? 0.004 : 1; }
+  get maxDt() { return this.uno.intr ? 0.0005 : this.conn.some((c, k) => c && this.uno.pins[k].mode === 0) ? 0.004 : 1; }
   accept(S) {
     const n = this.n, i = this.i.fill(0), st = this.st, vg = S.v(n[G]), V = (t) => S.v(n[t]) - vg;
     const br = (t, x) => { i[t] += x; i[G] -= x; };
@@ -651,5 +651,5 @@ export const LCD_ADRESSE = 0x27;
 export function lcdBild(p, sim) {
   const L = sim.uno.lcd, leer = ' '.repeat(16); if (!sim.st(p.id).pow) return { hell: false, zeilen: [leer, leer], start: false };
   if (!L?.da || L.addr !== LCD_ADRESSE || !lcdWired(p, sim)) return { hell: L?.da === false && L.addr === LCD_ADRESSE && lcdWired(p, sim) ? L.light : true, zeilen: ['\u2588'.repeat(16), leer], start: false };
-  return { hell: L.light, zeilen: [0, 1].map((r) => (L.on ? (L.buf[r] || []).map((x) => (typeof x === 'number' ? String.fromCharCode(x) : x)).join('') : '').padEnd(16).slice(0, 16)), start: true };
+  return { hell: L.light, zeilen: L.on ? [L.zeile(0), L.zeile(1)] : [leer, leer], start: true, eigen: L.cg, marke: L.on && (L.unter || L.block) ? L.marke() : null, block: L.block, unter: L.unter };
 }

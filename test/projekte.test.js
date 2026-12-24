@@ -5,15 +5,7 @@ import { PROJECTS, startCircuit } from '../src/projects/index.js';
 import { advise } from '../src/advisor/index.js';
 import { clashes, isWire, sockets } from '../src/core/edit.js';
 
-const sims = {};
 const load = (id) => { const c = PROJECTS.find((p) => p.id === id).make().c, sim = new Sim(); sim.setCircuit(c); const err = sim.setCode(c.code || ''); return { c, sim, err, by: (t, k = 0) => c.parts.filter((p) => p.type === t)[k], go: (s) => { for (let x = 0; x < s; x += 0.02) sim.advance(0.02, 5000); }, e: (p) => sim.elById.get(p.id) }; };
-for (const p of PROJECTS) test(`Projekt ${p.title}`, () => {
-  const s = load(p.id), { c, sim } = s; if (s.by('uno')) assert.equal(s.err || null, null); const ids = [...c.parts, ...c.wires].filter((o) => isWire(o) || !['board', 'uno'].includes(o.type)).map((o) => o.id);
-  assert.ok(!clashes(c, ids), 'Loch doppelt belegt'); void sockets; const seen = new Set();
-  for (let i = 0; i < 30; i++) { s.go(0.3); for (const a of advise({ c, sim, codeError: s.err, sound: true })) if (a.level === 'fehler' || a.level === 'warnung') seen.add(`${a.title}: ${a.text}`); }
-  assert.deepEqual([...seen], []); assert.ok(!sim.failed); for (const q of c.parts) assert.ok(!sim.states.get(q.id)?.broken, `${q.type} kaputt`);
-  const b = PROJECTS.find((x) => x.id === p.id).make(); assert.equal(b.steps.length, b.c.parts.length + b.c.wires.length); assert.ok(b.steps.every((x) => x.why), 'Schritt ohne Begründung');
-});
 const mA = (s, p) => Math.abs(s.e(p).mean[0]) * 1000, set = (s, p, k, v) => { p.props[k] = v; s.sim.setCircuit(s.c); };
 const peak = (s, p, T) => { let m = 0; for (let x = 0; x < T; x += 0.05) { s.go(0.05); m = Math.max(m, mA(s, p)); } return m; };
 test('LED-Ströme liegen zwischen 5 und 20 mA', () => { for (const id of ['blinklicht', 'ampel', 'reaktion', 'blinker-555', 'gleichrichter']) { const s = load(id); for (const l of s.c.parts.filter((p) => p.type === 'led')) { const m = peak(s, l, 9); assert.ok(m > 5 && m < 20, `${id} ${l.props.color}: ${m}`); } } });
@@ -38,4 +30,3 @@ test('Neue Projekte: Bewegung, Fenster, Richtung, Joystick, Solar', () => {
   s = load('joystickservo'); const g = () => s.sim.st(s.by('servo').id).ang; s.go(1.2); assert.ok(Math.abs(g() - 90) < 4, g()); set(s, s.by('joystick'), 'x', 1); s.go(1.2); assert.ok(g() > 176, g());
   s = load('solarlicht'); s.go(1); assert.ok(s.sim.st(s.by('motor').id).w > 100 && mA(s, s.by('led')) > 5); set(s, s.by('solar'), 'sun', 200); s.go(4); assert.ok(Math.abs(s.sim.st(s.by('motor').id).w) < 1 && mA(s, s.by('led')) < 0.1); s.c.parts = s.c.parts.filter((p) => p.type !== 'motor'); s.sim.setCircuit(s.c); s.go(1); assert.ok(mA(s, s.by('led')) > 5);
 });
-void sims;

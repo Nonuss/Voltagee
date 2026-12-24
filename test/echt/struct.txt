@@ -1,0 +1,41 @@
+quad: 16
+laenge: 3
+name: Dreieck
+start: 1
+mitte: 25
+start: 1
+schieb: 6
+liste: 8
+kopie: 2
+kopie: 99
+tausch: 21
+tausch: 6
+tausch: 2
+ecke: 10
+farbe: rot!
+laenge: 4
+n: 0
+gr: 25
+gr: 12
+gr: 5
+voll: 10
+m: 12
+z: 2
+l: 11
+z: 3
+l: 3
+z: 4
+farbe: 6
+t: 200000
+paar: 70044
+paar: 5
+ref: 7
+ref: 7
+ref: 6
+246
+neu: 8
+s: 4
+bit: 10
+bit: 2
+uno
+ja

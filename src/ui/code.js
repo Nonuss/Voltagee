@@ -3,15 +3,16 @@ import { app, on, emit, setCode, toast } from './app.js';
 import { icon } from './icons.js';
 import { DEFAULT_CODE } from '../core/build.js';
 import { si } from '../parts/catalog.js';
+import { BEFEHLE } from '../core/sketch.js';
 import { UNO_PINS } from '../core/elements.js';
 import { initSchritt, zusehen, laeuft, schrittText, tickSchritt } from './schritt.js';
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const KW = /^(void|int|long|float|double|bool|boolean|char|byte|word|unsigned|signed|short|const|static|String|if|else|for|while|do|switch|case|default|break|continue|return|true|false|HIGH|LOW|INPUT|OUTPUT|INPUT_PULLUP|LED_BUILTIN|A[0-5]|uint8_t|uint16_t|uint32_t|int8_t|int16_t|int32_t|size_t|enum|Servo|LiquidCrystal_I2C)$/;
-const FN = /^(pinMode|digitalWrite|digitalRead|analogWrite|analogRead|delay|delayMicroseconds|millis|micros|tone|noTone|map|constrain|random|randomSeed|abs|min|max|pow|sqrt|sin|cos|tan|round|pulseIn|setup|loop|Serial|begin|print|println|available|read|parseInt|write|attach|readString)$/;
+const KW = /^(void|int|long|float|double|bool|boolean|char|byte|word|unsigned|signed|short|const|static|String|if|else|for|while|do|switch|case|default|break|continue|return|true|false|HIGH|LOW|INPUT|OUTPUT|INPUT_PULLUP|LED_BUILTIN|A[0-5]|uint8_t|uint16_t|uint32_t|int8_t|int16_t|int32_t|size_t|enum|struct|typedef|volatile|auto|constexpr|CHANGE|FALLING|RISING|Servo|LiquidCrystal_I2C)$/;
+const FN = new Set([...BEFEHLE.funktionen, ...Object.values(BEFEHLE.klassen).flat(), 'abs', 'min', 'max', 'sq', 'constrain', 'sizeof', 'setup', 'loop', 'Serial', 'EEPROM']);
 export function highlight(src) {
   return src.replace(/(\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|("(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?)|(^[ \t]*#[^\n]*)|(\b\d[\w.]*\b)|([A-Za-z_]\w*)|([\s\S])/gm, (m, c, s, p, n, w) => {
-    const e = esc(m); if (c) return `<i class="c">${e}</i>`; if (s) return `<i class="s">${e}</i>`; if (p) return `<i class="p">${e}</i>`; if (n) return `<i class="n">${e}</i>`; if (w) return KW.test(w) ? `<i class="k">${e}</i>` : FN.test(w) ? `<i class="f">${e}</i>` : e; return e;
+    const e = esc(m); if (c) return `<i class="c">${e}</i>`; if (s) return `<i class="s">${e}</i>`; if (p) return `<i class="p">${e}</i>`; if (n) return `<i class="n">${e}</i>`; if (w) return KW.test(w) ? `<i class="k">${e}</i>` : FN.has(w) ? `<i class="f">${e}</i>` : e; return e;
   });
 }
 let root, ta, pre, gut, msg, ser, serIn, tab = 'code', timer, scope;
