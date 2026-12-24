@@ -39,7 +39,7 @@ int stellung(int pin) {
 const w = (x, n) => x.st(n).w || 0;
 export default {
   id: 'fahrwerk', titel: 'Fahrwerk mit Joystick', art: 'Großes Projekt', lex: ['hbruecke', 'motor', 'joystick', 'pwm', 'adc'],
-  kurz: 'Zwei Motoren, die vorwärts, rückwärts und um die Kurve fahren. Du steuerst sie mit einem Joystick, wie bei einem ferngesteuerten Panzer.',
+  kurz: 'Zwei Motoren, die vorwärts, rückwärts und um die Kurve fahren. Du steuerst sie mit einem Joystick, wie bei einem ferngesteuerten Bagger.',
   lernst: ['wie ein Motor die Richtung wechselt', 'warum Motoren ihre eigene Batterie bekommen', 'wie du einen Joystick ausliest', 'wie aus Gas und Lenkung zwei Drehzahlen werden'],
   brett: '830',
   teile: {

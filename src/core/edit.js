@@ -48,10 +48,13 @@ export function shift(o, dx, dy) {
 }
 export function shiftWithAll(c, ids, dx, dy) {
   const sock = sockets(c), moved = new Set(), endMoves = new Map();
-  const add = (o) => { if (moved.has(o.id)) return; moved.add(o.id); if (o.type === 'board' || o.type === 'uno') { const g = plugged(c, o); g.full.forEach(add); g.loose.forEach(([q, k]) => endMoves.set(`${q.id}:${k}`, [q, k])); } else if (!isWire(o)) clipped(c, o, sock).forEach(([q, k]) => endMoves.set(`${q.id}:${k}`, [q, k])); };
+  const haengt = (o) => !isWire(o) && !!o.ends && kindOf(o.type) === 'leads';
+  const add = (o) => { if (moved.has(o.id)) return; moved.add(o.id); if (o.type === 'board' || o.type === 'uno') { const g = plugged(c, o); g.full.forEach(add); g.loose.forEach(([q, k]) => endMoves.set(`${q.id}:${k}`, [q, k])); } else if (!isWire(o) && !haengt(o)) clipped(c, o, sock).forEach(([q, k]) => endMoves.set(`${q.id}:${k}`, [q, k])); };
   for (const id of ids) { const o = byId(c, id); if (o) add(o); }
   for (const [q, k] of endMoves.values()) if (!moved.has(q.id)) { const e = ends(q)[k]; setEnd(q, k, [e[0] + dx, e[1] + dy]); }
-  for (const id of moved) shift(byId(c, id), dx, dy);
+  // Batterie, Motor und Module hängen an Kabeln: Was eingesteckt oder angeklemmt ist, bleibt, wo es ist. Nur Gehäuse und freie Enden wandern
+  const occ = occupancy(c, moved), fest = (o) => (haengt(o) ? o.ends.map((e) => { const q = key(...e), h = sock.get(q); return (h && !moved.has(h.owner)) || occ.has(q) ? [...e] : null; }) : []);
+  for (const id of moved) { const o = byId(c, id), f = fest(o); shift(o, dx, dy); f.forEach((e, k) => e && setEnd(o, k, e)); }
   return moved;
 }
 export function turn(p) {

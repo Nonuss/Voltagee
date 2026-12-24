@@ -115,21 +115,26 @@ const reach = (e) => Math.max(0.5, (e.pointerType === 'touch' ? 17 : 8) / (U * v
 function nearest(pt, r, skip) { let b = null, bd = r; for (const c of contacts) { if (skip && c.p?.id === skip) continue; const d = dist(pt, [c.x, c.y]); if (d < bd) { bd = d; b = c; } } return b; }
 const snap = (pt, r, skip) => { const c = nearest(pt, r, skip); return c ? { x: c.x, y: c.y, c } : { x: Math.round(pt[0]), y: Math.round(pt[1]) }; };
 
+const mehr = new Map(); // zusätzlich gedrückte Taster, je Finger einer
 function down(e) {
   if (e.button > 1) return;
   if (e.target.closest?.('.quick, .hud, .empty')) return;
-  root.focus({ preventScroll: true });
+  root.classList.add('zeigt'); root.focus({ preventScroll: true });
   if (root.classList.contains('picking')) { const c = nearest(unproj(...local(e)), 1.2); if (c) emit('probe', { x: c.x, y: c.y, name: c.h ? (c.h.strip ? `Loch ${c.h.name.replace('-', '−')}` : `Pin ${c.h.name.replace(/^D/, '')}`) : 'Anschluss' }); e.preventDefault(); return; }
+  // Ein weiterer Finger auf einem Taster drückt ihn dazu, solange der erste einen Taster oder Knüppel hält
+  if (mehr.size || (ptrs.size === 1 && drag && (drag.kind === 'stick' || (drag.press && !drag.moved)))) {
+    const q = byId(app.c, e.target.closest?.('[data-id]')?.dataset.id), pr = q?.type === 'button' && pressable(q, e); if (pr) { mehr.set(e.pointerId, pr); root.setPointerCapture(e.pointerId); pr.down(); return; }
+  }
   const s = local(e); ptrs.set(e.pointerId, s); root.setPointerCapture(e.pointerId); cancelAnimationFrame(anim);
-  if (ptrs.size === 2) { if (drag?.undoable) cancelDrag(); drag = { kind: 'pinch' }; hover = null; showTip(); return; }
+  if (ptrs.size === 2) { if (drag?.press && !drag.moved) drag.press.up(false); if (drag?.undoable || drag?.kind === 'stick') cancelDrag(); drag = { kind: 'pinch' }; hover = null; showTip(); return; }
   if (ptrs.size > 2) return;
   const pt = unproj(...s), base = { s, pt, moved: false, touch: e.pointerType === 'touch' };
   if (e.button === 1 || e.altKey) { drag = { ...base, kind: 'pan', v: { ...view } }; return; }
   const id = e.target.closest?.('[data-id]')?.dataset.id, o = id && byId(app.c, id), host = !o || o.type === 'board' || o.type === 'uno';
   const press = o && pressable(o, e, pt);
   if (o?.type === 'pot' && e.target.closest('.knob') && !placing && !pend) { const q = rotate(2, -1.8, o.rot), c = [o.x + q[0], o.y + q[1]]; drag = { ...base, kind: 'turn', o, c, a: Math.atan2(pt[1] - c[1], pt[0] - c[0]), pos: o.props.pos, tap: o.id }; return; }
-  if (o?.type === 'joystick' && e.target.closest('.knob') && !placing && !pend && !app.wireMode) { // ziehen kippt den Knüppel, tippen oder halten drückt ihn
-    const q = rotate(0, -1.1, o.rot), st = app.sim.st(o.id), an = (x) => { st.pressed = x; app.sim.changed(); }; drag = { ...base, kind: 'stick', o, c: [o.x + q[0], o.y + q[1]], st, an, uhr: setTimeout(() => { an(true); emit('press'); }, 140) }; return;
+  if (o?.type === 'joystick' && e.target.closest('.knob, .griff') && !placing && !pend && !app.wireMode) { // ziehen kippt den Knüppel, tippen oder halten drückt ihn
+    const q = rotate(0, -1.1, o.rot), st = app.sim.st(o.id), an = (x) => { st.pressed = x; app.sim.changed(); }; drag = { ...base, kind: 'stick', o, c: [o.x + q[0], o.y + q[1]], st, an, uhr: setTimeout(() => { an(true); emit('press'); }, 450) }; return; // erst wer ruhig hält, drückt
   }
   if (app.view === 'strom') { drag = { ...base, kind: 'look', id, press, v: { ...view } }; if (press) press.down(); return; }
   if (placing) { placing.at = pt; drag = { ...base, kind: 'place' }; movePlacing(pt, e); return; }
@@ -159,12 +164,13 @@ function pressable(o, e) {
   return null;
 }
 function move(e) {
+  if (mehr.has(e.pointerId)) return;
   const s = local(e);
   if (!ptrs.has(e.pointerId)) { if (e.pointerType !== 'touch') hoverAt(e, s); return; }
   const prev = ptrs.get(e.pointerId); ptrs.set(e.pointerId, s); if (!drag) return;
   if (drag.kind === 'pinch') { const [a, b] = [...ptrs.values()]; if (!b) return; const o = [...ptrs.entries()].find(([id]) => id !== e.pointerId)[1]; const d0 = Math.hypot(prev[0] - o[0], prev[1] - o[1]) || 1, d1 = Math.hypot(a[0] - b[0], a[1] - b[1]), mx = (s[0] + o[0]) / 2, my = (s[1] + o[1]) / 2; view.x += (s[0] - prev[0]) / 2; view.y += (s[1] - prev[1]) / 2; zoomAt(d1 / d0, mx, my); return; }
   const mvd = Math.hypot(s[0] - drag.s[0], s[1] - drag.s[1]);
-  if (!drag.moved) { if (mvd < (drag.touch ? 9 : 4)) return; drag.moved = true; hover = null; tip.hidden = true; root.classList.add('dragging'); if (drag.press && drag.kind === 'part') drag.press.up(false); if (drag.press && drag.kind !== 'look') drag.press = null; if (drag.kind === 'look' && !drag.press) drag.kind = 'pan'; }
+  if (!drag.moved) { if (mvd < (drag.kind === 'stick' ? 3 : drag.touch ? 9 : 4)) return; drag.moved = true; hover = null; tip.hidden = true; root.classList.add('dragging'); if (drag.press && drag.kind === 'part') drag.press.up(false); if (drag.press && drag.kind !== 'look') drag.press = null; if (drag.kind === 'look' && !drag.press) drag.kind = 'pan'; }
   const pt = unproj(...s);
   if (drag.kind === 'pan') { view.auto = false; view.x = drag.v.x + s[0] - drag.s[0]; view.y = drag.v.y + s[1] - drag.s[1]; applyView(); }
   else if (drag.kind === 'stick') {
@@ -202,6 +208,7 @@ function finishWire(f, t) {
   commit((c) => { const w = addWire(c, a, b); select([w.id]); }); emit('built');
 }
 function up(e) {
+  const pr = mehr.get(e.pointerId); if (pr) { mehr.delete(e.pointerId); pr.up(false); return; }
   const had = ptrs.delete(e.pointerId); if (!had || !drag) return;
   if (drag.kind === 'pinch') { if (!ptrs.size) drag = null; return; }
   const d = drag; drag = null; root.classList.remove('dragging'); const pt = unproj(...local(e));
@@ -316,6 +323,7 @@ export function initStage(r) {
   world = el('g'); gBoard = el('g'); gLie = el('g'); gPart = el('g'); gWire = el('g'); gOver = el('g', { class: 'over' }); world.append(gBoard, gLie, gWire, gPart, gOver); night = el('rect', { class: 'night', width: '100%', height: '100%' }); svg.append(world, night);
   root.prepend(svg); tip = root.querySelector('.tip'); quick = root.querySelector('.quick');
   new ResizeObserver(() => { const b = root.getBoundingClientRect(); if (!b.width) return; const first = !view.ready; view.x += (b.width - view.w) / 2; view.y += (b.height - view.h) / 2; view.w = b.width; view.h = b.height; view.ready = true; if (first) fit(true); else if (view.auto) fit(true, view.box); else applyView(); }).observe(root);
+  for (const n of ['keydown', 'blur']) root.addEventListener(n, () => root.classList.remove('zeigt')); // der Rahmen ist nur für die Tastatur da
   root.addEventListener('pointerdown', down); root.addEventListener('pointermove', move); root.addEventListener('pointerup', up); root.addEventListener('pointercancel', up);
   root.addEventListener('pointerleave', () => { if (!drag) { hover = null; tip.hidden = true; overlay(); } });
   root.addEventListener('wheel', (e) => { if (e.target.closest('.quick, .hud')) return; e.preventDefault(); cancelAnimationFrame(anim); const s = local(e); if (e.ctrlKey || e.metaKey || (Math.abs(e.deltaY) >= 100 && !e.deltaX)) zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016)), ...s); else { view.auto = false; view.x -= e.deltaX; view.y -= e.deltaY; applyView(); } }, { passive: false });
