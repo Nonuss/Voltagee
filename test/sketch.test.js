@@ -104,3 +104,8 @@ test('Das Display braucht so lang wie mit der echten Bibliothek', () => {
   const r = run('#include <LiquidCrystal_I2C.h>\nLiquidCrystal_I2C lcd(0x27,16,2);\nvoid setup(){Serial.begin(9600);lcd.init();Serial.print(millis());}void loop(){}', 1300);
   assert.ok(Math.abs(+r.out - 1066) < 5, r.out);
 });
+
+test('Der allererste Messwert nach dem Start stimmt schon', async () => {
+  const { Sim } = await import('../src/core/sim.js'), { project } = await import('../src/projects/index.js'), c = project('dimmer').make().c, s = new Sim(); c.parts.find((p) => p.type === 'pot').props.pos = 0.5;
+  s.setCircuit(c); assert.equal(s.setCode('void setup() { Serial.begin(9600); Serial.println(analogRead(A0)); }\nvoid loop() { }'), null); s.advance(0.3, 5000); const a = parseInt(s.uno.serial.map((x) => x.s).join(''), 10); assert.ok(a > 480 && a < 545, String(a));
+});

@@ -6,6 +6,7 @@ import { Uno } from './uno.js';
 
 const GMIN = 1e-12, WAVES = 3; // so viele verschiedene Frequenzen zerlegt die Stromansicht
 
+const ANLAUF = 0.01;
 export class Sim {
   constructor() {
     this.t = 0; this.states = new Map(); this.uno = new Uno(); this.code = null; this.circuit = null;
@@ -14,9 +15,10 @@ export class Sim {
     this.uno.vref = () => this.unoEl?.st.v5 || 5;
   }
   setCode(code) { if (code === this.code) return this.uno.error; this.code = code; const e = this.uno.load(code); this.unoStart(); return e; }
-  unoStart() { this.unoT0 = this.t; this.event = true; if (this.unoEl) this.unoEl.st.trip = false; }
+  // Ein echter Uno braucht nach dem Einschalten einen Augenblick, bis das Programm läuft. Bis dahin stehen alle Spannungen
+  unoStart() { this.unoT0 = this.t + ANLAUF; this.event = true; if (this.unoEl) this.unoEl.st.trip = false; }
   resetUno() { this.uno.serial = []; this.uno.reset(); this.unoStart(); }
-  resetAll() { this.states.clear(); this.t = 0; this.uno.serial = []; this.uno.reset(); this.unoT0 = 0; if (this.circuit) this.setCircuit(this.circuit); }
+  resetAll() { this.states.clear(); this.t = 0; this.uno.serial = []; this.uno.reset(); this.unoT0 = ANLAUF; if (this.circuit) this.setCircuit(this.circuit); }
   st(id) { if (!this.states.has(id)) this.states.set(id, {}); return this.states.get(id); }
 
   setCircuit(c) {
@@ -223,7 +225,7 @@ export class Sim {
       let tEv = this.win ? Math.min(end, this.wEnd) : end;
       if (this.unoEl) {
         if (unoOn) {
-          if (this.wasOff) { this.uno.reset(); this.unoT0 = this.t; this.wasOff = false; }
+          if (this.wasOff) { this.uno.reset(); this.unoT0 = this.t + ANLAUF; this.wasOff = false; }
           const now = (this.t - this.unoT0) * 1e6;
           u.dirty = false; if (this.event || this.lastEvent) u.edgeUs = this.edge ?? now;
           u.run(now, now + 2000);

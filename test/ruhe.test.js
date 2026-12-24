@@ -20,7 +20,7 @@ const FAELLE = {
 };
 for (const [n, [c, re]] of Object.entries(FAELLE)) test(`Meldung bleibt stehen: ${n}`, () => {
   const sim = new Sim(), r = new Ruhe(); sim.setWindow(1); sim.setCircuit(c); sim.setCode(c.code); let last = '', wechsel = 0;
-  for (let i = 0; i < 1500; i++) { sim.advance(0.02, 5000); if (i % 20) continue; const s = r.liste(advise({ c, sim, sound: false }), i * 0.02, 1).map((x) => x.title).join('|'); if (s !== last) { wechsel++; last = s; } }
+  for (let i = 0; i < 1500; i++) { sim.advance(0.02, 5000); if (i % 20 !== 10) continue; const s = r.liste(advise({ c, sim, sound: false }), i * 0.02, 1).map((x) => x.title).join('|'); if (s !== last) { wechsel++; last = s; } }
   assert.match(last, re); assert.ok(wechsel <= (n.startsWith('Elko') ? 3 : 2), `${wechsel} Wechsel`);
 });
 test('Nach einem Eingriff gilt sofort die neue Liste', () => { const r = new Ruhe(), a = [{ id: 'a', level: 'fehler', title: 'A', text: '' }]; r.liste(a, 0, 1); assert.equal(r.liste([], 0.5, 1).length, 1); assert.equal(r.liste([], 0.6, 2).length, 0); });
