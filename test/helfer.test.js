@@ -19,7 +19,7 @@ export function solve(c, { max = 9, log = [] } = {}) {
   return { sim, all: advise({ c, sim, codeError: err }), log, stuck: true };
 }
 const bare = (src) => { const c = emptyCircuit(); c.code = DEFAULT_CODE; autoPlace(c, 'board'); autoPlace(c, src); return c; };
-for (const type of ['led', 'rgb', 'buzzer', 'piezo', 'motor', 'relay', 'lamp', 'servo', 'button', 'slide', 'pot', 'ldr', 'ntc', 'tmp36', 'sonar', 'lcd', 'seg7', 'elko', 'npn', 'mosfet', 'resistor', 'reed', 'pir', 'joystick', 'hc595', 'l293d']) test(`Helfer am Arduino: ${CATALOG[type].name}`, () => {
+for (const type of ['led', 'rgb', 'buzzer', 'piezo', 'motor', 'relay', 'lamp', 'servo', 'button', 'slide', 'pot', 'ldr', 'ntc', 'tmp36', 'sonar', 'lcd', 'seg7', 'elko', 'npn', 'mosfet', 'resistor', 'reed', 'pir', 'joystick', 'hc595', 'l293d', 'stepper']) test(`Helfer am Arduino: ${CATALOG[type].name}`, () => {
   const c = bare('uno'), p = autoPlace(c, type), r = solve(c); assert.ok(!r.stuck, r.log.join(' > ')); const { sim } = r, e = sim.elById.get(p.id); let pk = 0; for (let i = 0; i < 120; i++) { sim.advance(0.05, 5000); pk = Math.max(pk, ...e.mean.map(Math.abs)); }
   if (['led', 'lamp', 'motor', 'relay', 'buzzer'].includes(type)) assert.ok(pk > 0.004, `kein Strom: ${pk}`); if (type === 'led') assert.ok(pk < 0.021 && pk > 0.009, pk); if (type === 'npn' || type === 'mosfet') assert.ok(pk > 0.005, pk);
 });

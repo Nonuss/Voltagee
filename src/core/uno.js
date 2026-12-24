@@ -328,7 +328,7 @@ export class Uno {
       *print(v, ty, a) { yield* rt._print(rt.fmt(v, ty, a)); },
       *println(v, ty, a) { yield* rt._print((ty ? rt.fmt(v, ty, a) : '') + '\n'); },
       *write(v) { yield* rt._print(typeof v === 'number' ? String.fromCharCode(v & 255) : v); },
-      available: () => rt.rx.length, read: () => (rt.rx.length ? rt.rx.shift() : -1), peek: () => (rt.rx.length ? rt.rx[0] : -1), flush() {}, end() { rt.baud = 0; }, setTimeout(ms) { rt.warte = ms * 1000; },
+      available: () => rt.rx.length, read: () => (rt.rx.length ? rt.rx.shift() : -1), peek: () => (rt.rx.length ? rt.rx[0] : -1), *flush() { if (rt.haupt) return; while (rt.tx > rt.us) { rt.us += Math.min(rt.tx - rt.us, 10000); yield; } }, *end() { yield* this.flush(); rt.baud = 0; }, setTimeout(ms) { rt.warte = ms * 1000; },
       *parseFloat() { let c = yield* next(); while (c >= 0 && c !== 45 && c !== 46 && !(c >= 48 && c <= 57)) c = yield* next(); let s = ''; while (c >= 0) { s += String.fromCharCode(c); if (!rt.rx.length) { const t0 = rt.us; while (!rt.rx.length && rt.us - t0 <= rt.warte) { rt.us += 1000; yield; } if (!rt.rx.length) break; } c = rt.rx[0]; if ((c >= 48 && c <= 57) || (c === 46 && !s.includes('.'))) rt.rx.shift(); else break; } return Math.fround(parseFloat(s) || 0); },
       *parseInt() { let c = yield* next(); while (c >= 0 && c !== 45 && !(c >= 48 && c <= 57)) c = yield* next(); let s = ''; while (c === 45 || (c >= 48 && c <= 57)) { s += String.fromCharCode(c); if (!rt.rx.length) break; c = rt.rx[0]; if (c >= 48 && c <= 57) rt.rx.shift(); else break; } return trunc32(parseInt(s, 10) || 0); },
       *readString() { let s = '', c; while ((c = yield* next()) >= 0) s += String.fromCharCode(c); return s; },
@@ -346,6 +346,22 @@ export class Uno {
       read() { return Math.round(((this.us - this.lo) * 180) / (this.hi - this.lo)); },
       *detach() { if (this.pin >= 0) { yield* rt._sync(5, true); rt._set(rt.pins[this.pin], { servo: null }); this.pin = -1; } },
       attached() { return this.pin >= 0 ? 1 : 0; },
+    };
+  }
+  // Wie Stepper.h: step() wartet, bis der nächste Schritt fällig ist, und kommt erst zurück, wenn alle Schritte getan sind
+  newStepper(n, ...pins) {
+    const rt = this, B = { 2: ['01', '11', '10', '00'], 4: ['1010', '0110', '0101', '1001'], 5: ['01101', '01001', '01011', '01010', '11010', '10010', '10110', '10100', '10101', '00101'] }[pins.length];
+    for (const q of pins) this._set(this._pin(q), { mode: 1, pwm: null }); const teil = (a, b) => (b ? Math.trunc(a / b) : -1); let nr = 0, zuletzt = 0, warte = 0;
+    return {
+      *setSpeed(w) { warte = teil(teil(60000000, n), w) >>> 0; rt.us += 80; },
+      *step(k) {
+        if (rt.haupt && k) rt.fail('In einer Interrupt-Funktion steht die Uhr still. step() würde dort hängen bleiben. Merk dir nur etwas und erledige den Rest in loop().'); rt.sag(['Schrittmotor', `${k} Schritte`]);
+        for (let rest = k === -32768 ? 0 : Math.abs(k); rest > 0;) {
+          const jetzt = rt.micros(), fehlt = warte - ((jetzt - zuletzt) >>> 0); if (fehlt > 0) { rt.us += Math.min(fehlt, 10000); yield; continue; }
+          zuletzt = jetzt; rt.us += 6; nr = k > 0 ? (nr + 1 === n ? 0 : nr + 1) : (nr || n) - 1; rest--; const b = B[nr % B.length]; for (let i = 0; i < pins.length; i++) yield* rt.digitalWrite(pins[i], +b[i]);
+        }
+      },
+      version() { return 5; },
     };
   }
   newLCD(addr, cols, rows) {

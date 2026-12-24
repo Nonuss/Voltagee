@@ -51,6 +51,7 @@ function kauf(p) {
     case 'piezo': return ['Piezo-Lautsprecher (passiver Summer)', 'Kein aktiver Summer, der kann nur einen Ton.'];
     case 'motor': return ['Kleiner Gleichstrommotor, 3 bis 6 V', KLEMME];
     case 'servo': return ['Servo SG90', 'Seine Buchse verbindest du mit drei Steckkabeln.'];
+    case 'stepper': return ['Schrittmotor 28BYJ-48 (5 V) mit Treiberplatine ULN2003', 'Gibt es meist zusammen. Dazu sechs Kabel mit Buchse und Stecker.'];
     case 'ldr': return ['Lichtsensor (LDR), 5 mm', 'Zum Beispiel GL5528.'];
     case 'ntc': return ['Temperaturfühler NTC 10 kΩ', '10 kΩ bei 25 °C.'];
     case 'pir': return ['Bewegungsmelder HC-SR501', 'Dazu drei Kabel mit Buchse und Stecker. Die Beschriftung steht oft unter der weißen Haube.'];
@@ -111,6 +112,7 @@ export function pruefliste(c) {
   if (hat('diode', 'zener')) L.push('Der Ring auf jeder Diode sitzt auf der richtigen Seite.');
   if (hat('ne555', 'hc595', 'l293d')) L.push('Die Kerbe am Chip liegt neben Bein 1. Von dort zählst du gegen den Uhrzeigersinn. Kein Bein ist umgeknickt.');
   if (hat('npn', 'pnp', 'mosfet', 'tmp36')) L.push('Die Beine von Transistor und Sensor stimmen mit dem Steckplan überein. Vergleiche den Aufdruck auf dem Gehäuse.');
+  if (hat('stepper')) L.push('Der weiße Stecker des Schrittmotors sitzt ganz in der Treiberplatine. Er passt nur in einer Richtung.');
   if (hat('sonar', 'pir', 'joystick', 'lcd')) L.push('Bei Modulen zählt die Beschriftung auf der Platine. Manche Hersteller ordnen die Anschlüsse anders an.');
   if (uno && q.length) { const gnd = nl.netAt(...ends0(c, uno)); if (q.some((p) => ['battery', 'lab', 'solar'].includes(p.type) && nl.partCt.get(p.id)[1].net === gnd)) L.push('Minus der Batterie und GND am Arduino sind verbunden. Die beiden Pluspole sind es nicht.'.replace('der Batterie', q[0].type === 'battery' ? 'der Batterie' : q[0].type === 'solar' ? 'des Solarmoduls' : 'des Netzgeräts')); }
   if (uno) L.push(`Der Arduino liegt nicht auf Metall.${q.length ? ' Zuerst kommt das USB-Kabel, danach die zweite Stromquelle.' : ''}`);
@@ -124,6 +126,8 @@ export function programm(c, titel = '') {
   const um = { ä: 'ae', ö: 'oe', ü: 'ue', ß: 'ss' }, name = titel.toLowerCase().replace(/[äöüß]/g, (x) => um[x]).replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40).replace(/_+$/, '');
   const ohne = c.code.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/.*/g, ''), bib = [];
   if (/#\s*include\s*[<"]Servo\.h/.test(ohne)) bib.push('Servo ist meistens schon dabei. Wenn nicht, such im Bibliotheksverwalter nach „Servo“ von Arduino.');
+  if (/#\s*include\s*[<"]Stepper\.h/.test(ohne)) bib.push('Stepper ist meistens schon dabei. Wenn nicht, such im Bibliotheksverwalter nach „Stepper“ von Arduino.');
+  if (/#\s*include\s*[<"](EEPROM|Wire)\.h/.test(ohne)) bib.push(...['EEPROM', 'Wire'].filter((x) => new RegExp(`#\\s*include\\s*[<"]${x}\\.h`).test(ohne)).map((x) => `${x} ist beim Arduino immer dabei. Du musst nichts installieren.`));
   if (/#\s*include\s*[<"]LiquidCrystal_I2C\.h/.test(ohne)) bib.push('Such im Bibliotheksverwalter nach „LiquidCrystal I2C“ und installiere die von Frank de Brabander.');
   const baud = ohne.match(/Serial\s*\.\s*begin\s*\(\s*(\d+)/)?.[1] || null;
   return { datei: `${/^[a-z]/.test(name) ? name : `voltagee${name ? `_${name}` : ''}`}.ino`, bib, baud, code: c.code };
@@ -135,7 +139,8 @@ export function klemmts(c) {
   if (hat('uno')) L.push(['Das Hochladen klappt nicht.', 'Wähl unter Werkzeuge das Board „Arduino Uno“ und den richtigen Port. Manche USB-Kabel laden nur und übertragen keine Daten. Ein Nachbau braucht oft den Treiber CH340.']);
   if (hat('led', 'rgb')) L.push(['Eine LED bleibt dunkel.', 'Zieh den Strom ab und dreh sie um. Verkehrt herum leuchtet sie nicht, geht mit Vorwiderstand an 5 V aber auch nicht kaputt.']);
   if (hat('lcd')) L.push(['Das Display leuchtet, zeigt aber nichts.', 'Dreh hinten an der kleinen Schraube für den Kontrast. Bleibt es leer, ändere im Code 0x27 auf 0x3F. Beide Adressen sind üblich.']);
-  if (hat('servo', 'motor') && hat('uno') && !hat('battery', 'lab')) L.push(['Der Arduino startet immer wieder neu.', 'Der Motor zieht beim Anlaufen viel Strom, und die Spannung bricht ein. Versorge ihn mit eigenen Batterien und verbinde nur die Minuspole.']);
+  if (hat('stepper')) L.push(['Der Schrittmotor brummt nur und dreht sich nicht.', 'Fast immer stimmt die Reihenfolge der Pins nicht. Im Programm kommen sie so: IN1, IN3, IN2, IN4. Sonst ist er zu schnell eingestellt, probier setSpeed(5).']);
+  if (hat('servo', 'motor', 'stepper') && hat('uno') && !hat('battery', 'lab')) L.push(['Der Arduino startet immer wieder neu.', 'Der Motor zieht beim Anlaufen viel Strom, und die Spannung bricht ein. Versorge ihn mit eigenen Batterien und verbinde nur die Minuspole.']);
   if (hat('pir')) L.push(['Der Bewegungsmelder schaltet dauernd.', 'Lass ihn nach dem Einschalten eine Minute in Ruhe. Mit den beiden Drehreglern stellst du Reichweite und Dauer ein.']);
   if (hat('board')) L.push(['Manchmal geht es, manchmal nicht.', 'Drück jedes Bein und jedes Kabel fest hinein. Ein Wackelkontakt ist auf dem Steckbrett der häufigste Fehler.']); return L;
 }

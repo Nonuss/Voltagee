@@ -147,3 +147,11 @@ test('Display: eigene Zeichen, Schreibmarke, Schieben und Zeilenumbruch wie der 
   l = L('lcd.setCursor(9, 0); lcd.rightToLeft(); lcd.print("123");'); assert.equal(l.zeile(0).trim(), '321'); assert.equal(l.zeile(0).indexOf('3'), 7);
   l = L('lcd.setCursor(16, 0); lcd.autoscroll(); lcd.print("Lauf");'); assert.equal(l.zeile(0), `${' '.repeat(12)}Lauf`); assert.equal(L('lcd.print("\\\\~");').zeile(0).slice(0, 2), '¥→');
 });
+
+test('Stepper.h: Zeiten wie am echten Chip, flush wartet, falsche Aufrufe werden erklärt', () => {
+  const K = '#include <Stepper.h>\nStepper motor(2048, 8, 10, 9, 11);\n';
+  const zeit = (u, n) => +calc(`${''}motor.setSpeed(${u}); unsigned long a = micros(); motor.step(${n}); Serial.print(micros() - a);`, K); const z = zeit(10, 100); assert.ok(z > 287000 && z < 294000, `${z}`); assert.ok(Math.abs(zeit(15, 101) - 197000) < 2500);
+  assert.equal(calc('motor.step(3); Serial.print(motor.version()); Serial.print(sizeof(motor));', K), '526');
+  const f = +calc('unsigned long a = micros(); Serial.print("0123456789"); Serial.flush(); Serial.print(" "); Serial.print(micros() - a);').split(' ')[1]; assert.ok(f > 860 && f < 960, `${f}`);
+  const fehler = (c) => run(c + '\nvoid setup() {}\nvoid loop() {}').e?.msg ?? ''; assert.match(fehler('Stepper m(2048, 8, 9);'), /include <Stepper\.h>/); assert.match(fehler('#include <Stepper.h>\nStepper m(8, 9);'), /vier Pins/);
+});

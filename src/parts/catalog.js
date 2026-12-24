@@ -57,6 +57,7 @@ export const CATALOG = {
   piezo: { name: 'Piezo-Lautsprecher', cat: 'licht', lex: 'summer', find: 'buzzer ton musik', info: 'Macht jeden Ton, den du ihm mit tone() vorgibst.', props: {} },
 
   motor: { name: 'Gleichstrommotor', cat: 'bewegung', lex: 'motor', find: 'dc ventilator propeller', info: 'Dreht sich, je nach Polung in die eine oder andere Richtung. Braucht viel mehr Strom, als ein Arduino-Pin liefern darf.', props: { load: false }, fields: [['load', 'Schwere Last', 'bool']] },
+  stepper: { name: 'Schrittmotor mit Treiber', cat: 'bewegung', lex: 'schrittmotor', find: 'stepper 28byj-48 uln2003 schrittmotor', info: 'Dreht sich in winzigen, gleich großen Schritten. 2048 davon sind eine Umdrehung. Der Treiber sitzt schon dabei.', props: {} },
   servo: { name: 'Servomotor', cat: 'bewegung', lex: 'servo', find: 'sg90', info: 'Fährt genau auf den Winkel, den du ihm mit write() vorgibst, von 0 bis 180 Grad.', props: {} },
 
   ldr: { name: 'Lichtsensor (LDR)', cat: 'sensor', lex: 'ldr', find: 'fotowiderstand helligkeit', info: 'Ein Widerstand, der bei Licht kleiner wird.', props: { lux: 100 }, fields: [['lux', 'Helligkeit', 'log', [0.1, 10000, 'Lux']]], quick: 'lux' },
@@ -86,7 +87,7 @@ export const PIN_NAMES = {
   ne555: T('1 GND', '2 Trigger', '3 Ausgang', '4 Reset', '5 Steuerung', '6 Schwelle', '7 Entladen', '8 VCC'), seg7: T('E', 'D', 'Kathode', 'C', 'Punkt', 'G', 'F', 'Kathode', 'A', 'B'),
   relay: T('Spule 1', 'Spule 2', 'COM', 'NO', 'NC'), sonar: T('VCC', 'Trig', 'Echo', 'GND'), lcd: T('GND', 'VCC', 'SDA', 'SCL'), servo: T('GND (braun)', '5 V (rot)', 'Signal (orange)'),
   hc595: T('1 QB', '2 QC', '3 QD', '4 QE', '5 QF', '6 QG', '7 QH', '8 GND', '9 Weiter (QH′)', '10 Löschen', '11 Takt', '12 Übernehmen', '13 Ausgänge ein', '14 Daten', '15 QA', '16 VCC'), l293d: T('1 Freigabe 1 und 2', '2 Eingang 1', '3 Ausgang 1', '4 GND', '5 GND', '6 Ausgang 2', '7 Eingang 2', '8 Motor-Plus', '9 Freigabe 3 und 4', '10 Eingang 3', '11 Ausgang 3', '12 GND', '13 GND', '14 Ausgang 4', '15 Eingang 4', '16 VCC 5 V'),
-  pir: T('VCC', 'Ausgang', 'GND'), joystick: T('GND', '5 V', 'X (VRx)', 'Y (VRy)', 'Taster (SW)'), solar: T('Plus', 'Minus'),
+  pir: T('VCC', 'Ausgang', 'GND'), joystick: T('GND', '5 V', 'X (VRx)', 'Y (VRy)', 'Taster (SW)'), solar: T('Plus', 'Minus'), stepper: T('IN1', 'IN2', 'IN3', 'IN4', 'GND (−)', '5 V (+)'),
   trafo: T('Primär 1', 'Primär 2', 'Sekundär 1', 'Sekundär 2'), buzzer: T('Plus', 'Minus'), motor: T('Rot', 'Schwarz'), lamp: T('Anschluss 1', 'Anschluss 2'), meter: T('Rot (V, A, Ω)', 'Schwarz (COM)'),
 };
 export function pinNames(p) {

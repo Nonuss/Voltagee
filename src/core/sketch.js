@@ -11,11 +11,11 @@ const TYPES = {
   int: 'i16', short: 'i16', int16_t: 'i16', word: 'u16', uint16_t: 'u16', size_t: 'u16',
   long: 'i32', int32_t: 'i32', uint32_t: 'u32', byte: 'u8', uint8_t: 'u8', char: 'char', int8_t: 'i8',
   bool: 'bool', boolean: 'bool', float: 'f', double: 'f', String: 'str', void: 'void', auto: 'auto',
-  Servo: 'Servo', LiquidCrystal_I2C: 'LCD',
+  Servo: 'Servo', LiquidCrystal_I2C: 'LCD', Stepper: 'Step',
 };
 export const SIZE = { i16: 2, u16: 2, i32: 4, u32: 4, u8: 1, i8: 1, char: 1, bool: 1, f: 4 };
-const LIBS = { 'Servo.h': 'Servo', 'LiquidCrystal_I2C.h': 'LCD', 'EEPROM.h': 'EEPROM', 'Wire.h': '', 'Arduino.h': '', 'math.h': '', 'stdlib.h': '', 'string.h': '', 'stdio.h': '', 'ctype.h': '' };
-const BYTES = { ...SIZE, str: 6, cstr: 2, Servo: 3 };
+const LIBS = { 'Servo.h': 'Servo', 'LiquidCrystal_I2C.h': 'LCD', 'Stepper.h': 'Step', 'EEPROM.h': 'EEPROM', 'Wire.h': '', 'Arduino.h': '', 'math.h': '', 'stdlib.h': '', 'string.h': '', 'stdio.h': '', 'ctype.h': '' };
+const BYTES = { ...SIZE, str: 6, cstr: 2, Servo: 3, Step: 26 };
 // Warum eine Bibliothek hier nicht geht und was man stattdessen nimmt
 const OHNE = {
   'LiquidCrystal.h': 'LiquidCrystal.h ist für Displays mit vielen einzelnen Kabeln. Das Display hier hängt an nur zwei Datenkabeln. Nimm LiquidCrystal_I2C.h.',
@@ -54,9 +54,10 @@ const MAKRO = new Set(['radians', 'degrees', 'bitRead', 'bit', 'lowByte', 'highB
 const METHODS = {
   Serial: {
     begin: ['void', [1], 0], print: ['void', [1, 2], 1], println: ['void', [0, 1, 2], 1], available: ['i16', [0]], read: ['i16', [0]],
-    parseInt: ['i32', [0], 1], parseFloat: ['f', [0], 1], peek: ['i16', [0]], end: ['void', [0]], readString: ['str', [0], 1], readStringUntil: ['str', [1], 1], write: ['void', [1], 1], flush: ['void', [0]], setTimeout: ['void', [1]],
+    parseInt: ['i32', [0], 1], parseFloat: ['f', [0], 1], peek: ['i16', [0]], end: ['void', [0], 1], readString: ['str', [0], 1], readStringUntil: ['str', [1], 1], write: ['void', [1], 1], flush: ['void', [0], 1], setTimeout: ['void', [1]],
   },
   Servo: { attach: ['void', [1, 3], 1], write: ['void', [1], 1], writeMicroseconds: ['void', [1], 1], read: ['i16', [0]], detach: ['void', [0], 1], attached: ['bool', [0]] },
+  Step: { setSpeed: ['void', [1], 1], step: ['void', [1], 1], version: ['i16', [0]] },
   LCD: { init: ['void', [0], 1], home: ['void', [0], 1], display: ['void', [0], 1], noDisplay: ['void', [0], 1], setBacklight: ['void', [1], 1], noCursor: ['void', [0], 1], noBlink: ['void', [0], 1], cursor: ['void', [0], 1], blink: ['void', [0], 1], scrollDisplayLeft: ['void', [0], 1], scrollDisplayRight: ['void', [0], 1], autoscroll: ['void', [0], 1], noAutoscroll: ['void', [0], 1], leftToRight: ['void', [0], 1], rightToLeft: ['void', [0], 1], createChar: ['void', [2], 1], write: ['void', [1], 1], backlight: ['void', [0], 1], noBacklight: ['void', [0], 1], clear: ['void', [0], 1], setCursor: ['void', [2], 1], print: ['void', [1, 2], 1] },
   EEPROM: { read: ['u8', [1]], write: ['void', [2], 1], update: ['void', [2], 1], length: ['u16', [0]], get: ['void', [2]], put: ['void', [2], 1] },
   str: { length: ['u16', [0]], toInt: ['i32', [0]], toFloat: ['f', [0]], charAt: ['char', [1]], indexOf: ['i16', [1, 2]], substring: ['str', [1, 2]], equals: ['bool', [1]], equalsIgnoreCase: ['bool', [1]], startsWith: ['bool', [1, 2]], compareTo: ['i16', [1]], reserve: ['u8', [1]], endsWith: ['bool', [1]], lastIndexOf: ['i16', [1, 2]], c_str: ['cstr', [0]],
@@ -231,7 +232,7 @@ function common(a, b) {
   return a === 'u16' || b === 'u16' ? 'u16' : 'i16';
 }
 
-export const BEFEHLE = { funktionen: [...Object.keys(FUNCS), 'bitSet', 'bitClear', 'bitToggle', 'bitWrite', ...TEXTFUNKTIONEN], klassen: Object.fromEntries(Object.entries(METHODS).map(([k, v]) => [k === 'str' ? 'String' : k === 'LCD' ? 'LiquidCrystal_I2C' : k, Object.keys(v)])) };
+export const BEFEHLE = { funktionen: [...Object.keys(FUNCS), 'bitSet', 'bitClear', 'bitToggle', 'bitWrite', ...TEXTFUNKTIONEN], klassen: Object.fromEntries(Object.entries(METHODS).map(([k, v]) => [k === 'str' ? 'String' : k === 'LCD' ? 'LiquidCrystal_I2C' : k === 'Step' ? 'Stepper' : k, Object.keys(v)])) };
 
 export function compileSketch(src) {
   const { toks, libs } = tokenize(src);
@@ -291,6 +292,7 @@ export function compileSketch(src) {
     if (base === null) { if (uns === null) err('Hier wird ein Datentyp erwartet, zum Beispiel int.', line); base = 'i16'; }
     if (uns) base = { i16: 'u16', i32: 'u32', char: 'u8' }[base] || err(base === 'u8' ? 'byte ist schon ohne Vorzeichen. Lass unsigned weg.' : 'unsigned passt nicht zu diesem Datentyp.', line);
     if (base === 'Servo' && !libs.has('Servo')) err('Für Servo fehlt ganz oben die Zeile #include <Servo.h>', line);
+    if (base === 'Step' && !libs.has('Step')) err('Für den Schrittmotor fehlt ganz oben die Zeile #include <Stepper.h>', line);
     if (base === 'LCD' && !libs.has('LCD')) err('Für das Display fehlt ganz oben die Zeile #include <LiquidCrystal_I2C.h>', line);
     if (base === 'char' && is('*')) { p++; base = 'cstr'; cst = false; if (isId('const')) { cst = true; p++; } } // const char* ist fester Text
     if (is('*')) err('Zeiger ( * ) unterstützt Voltagee nicht. Um eine Variable in einer Funktion zu ändern, nimm & statt *.');
@@ -502,6 +504,7 @@ export function compileSketch(src) {
           if (a[1].ty !== 'arr' || a[1].el !== 'u8' || a[1].dims !== 1) err('Ein eigenes Zeichen steht in einem Feld vom Typ byte mit 8 Reihen, zum Beispiel byte herz[8] = {…};', m.line);
           e = { js: `(yield* ${e.js}.createChar(${conv(a[0], 'u8', m.line)},${a[1].js}))`, ty: 'void' }; continue;
         }
+        if (kind === 'Step' && a.length) { e = { js: `(yield* ${e.js}.${m.v}(${conv(a[0], m.v === 'step' ? 'i16' : 'i32', m.line)}))`, ty: 'void' }; continue; }
         if (kind === 'LCD' && m.v === 'write' && !isNum(text(a[0]).ty)) err('lcd.write zeigt ein einzelnes Zeichen über seine Nummer. Für Text nimm lcd.print.', m.line);
         if (kind === 'str' && AENDERN.has(m.v)) {
           if (!e.lv || e.cst) err(`${m.v} verändert den Text. Dafür brauchst du eine Variable vom Typ String.`, m.line);
@@ -676,7 +679,7 @@ export function compileSketch(src) {
       if (peek().t === 'eof') err('Eine geschweifte Klammer } fehlt.');
       if (peek().t === 'id' && (peek().v === name || !typeAhead()) && peek(1).v === '(') err('Funktionen in einem struct unterstützt Voltagee nicht. Schreib sie daneben.');
       const { ty, cst, stat } = parseType(); if (stat) err('static geht in einem struct hier nicht.');
-      if (ty === 'void' || ty === 'auto' || ty === 'LCD') err(`${nameOf(ty)} passt nicht in ein struct.`);
+      if (ty === 'void' || ty === 'auto' || ty === 'LCD' || ty === 'Step') err(`${nameOf(ty)} passt nicht in ein struct.`);
       if (ty === `S:${name}`) err('Ein struct kann sich nicht selbst enthalten.');
       do {
         const n = peek(); p++; if (n.t !== 'id' || KEYWORDS.has(n.v)) err(`Hier wird ein Name erwartet, gefunden wurde ${show(n)}.`, n.line);
@@ -723,6 +726,11 @@ export function compileSketch(src) {
       if (is('{') || (is('(') && isNum(ty))) err('Schreib die Werte mit einem Gleichheitszeichen, zum Beispiel int x = 5;', nm.line);
       if (ty === 'Servo' && eat('[')) { const n = expr(); need(']'); declare(nm.v, { js, ty: 'arr', el: ty, dims: 1, cst: true }, nm.line); (global || stat ? statics : out).push(`let ${js}=Array.from({length:${n.js}},()=>rt.newServo());`); continue; }
       if (ty === 'Servo') { declare(nm.v, { js, ty }, nm.line); (global || stat ? statics : out).push(`let ${js}=rt.newServo();`); continue; }
+      if (ty === 'Step') {
+        const a = is('(') ? args() : []; if (is('[')) err('Mehrere Schrittmotoren legst du einzeln an, jeden mit eigenem Namen.', nm.line);
+        if (![3, 5, 6].includes(a.length)) err('Der Schrittmotor braucht die Schritte je Umdrehung und vier Pins, zum Beispiel Stepper motor(2048, 8, 10, 9, 11);', nm.line);
+        declare(nm.v, { js, ty }, nm.line); (global || stat ? statics : out).push(`let ${js}=rt.newStepper(${a.map((x) => conv(x, 'i16', nm.line)).join(',')});`); continue;
+      }
       if (ty === 'LCD') {
         const a = is('(') ? args() : [];
         if (a.length !== 3) err('Das Display braucht Adresse, Spalten und Zeilen, zum Beispiel lcd(0x27, 16, 2).', nm.line);
@@ -884,7 +892,7 @@ export function compileSketch(src) {
       do { if (toks[e].v === '(' && toks[e].t === 'op') dd++; if (toks[e].v === ')' && toks[e].t === 'op') dd--; e++; } while (dd && e < toks.length);
       if (toks[e]?.v !== '{' && toks[e]?.v !== ';') continue;
       if (!(toks[j].v in T) && toks[j].v !== 'struct' && !enums.has(toks[j].v) && toks[j].v !== 'unsigned' && toks[j].v !== 'const' && toks[j].v !== 'static') continue;
-      if (toks[j].v === 'LiquidCrystal_I2C') continue;
+      if (toks[j].v === 'LiquidCrystal_I2C' || toks[j].v === 'Stepper') continue;
       const save = p; p = j; const { ty } = parseType(); p = i + 2;
       const params = [];
       if (isId('void') && peek(1).v === ')') p++;
@@ -894,7 +902,7 @@ export function compileSketch(src) {
         let dims = 0; while (eat('[')) { if (!is(']')) p++; need(']'); dims++; }
         if (pt === 'char' && dims === 1 && cst) { pt = 'cstr'; dims = 0; } // const char text[]
         let vorgabe = 0; if (eat('=')) { vorgabe = p; for (let dd = 0; dd || !(is(',') || is(')')); p++) { if (is('(')) dd++; if (is(')')) dd--; } }
-        if (pt === 'Servo' || pt === 'LCD') { if (!ref && !dims) err(`Schreib ${nameOf(pt)} &${n.v}, sonst bekommt die Funktion nur eine Kopie.`, n.line); ref = false; }
+        if (pt === 'Servo' || pt === 'LCD' || pt === 'Step') { if (!ref && !dims) err(`Schreib ${nameOf(pt)} &${n.v}, sonst bekommt die Funktion nur eine Kopie.`, n.line); ref = false; }
         params.push({ ty: pt, name: n.v, dims, vorgabe, cst, ref: ref && !cst && !dims }); // const & ist nur zum Lesen da, dafür reicht der Wert
         if (!eat(',')) break;
       }
@@ -972,7 +980,7 @@ return (function*(){yield* f_setup();for(;;){yield* f_loop();rt.us+=2;if(rt.us>r
   return { make, js: out, libs };
 }
 
-const NAMES = { i16: 'int', u16: 'unsigned int', i32: 'long', u32: 'unsigned long', u8: 'byte', i8: 'int8_t', char: 'char', bool: 'bool', f: 'float', str: 'String', cstr: 'Text', auto: 'auto', void: 'void', arr: 'Feld (Array)', Servo: 'Servo', LCD: 'Display', Serial: 'Serial', EEPROM: 'EEPROM', fn: 'Funktion' };
+const NAMES = { i16: 'int', u16: 'unsigned int', i32: 'long', u32: 'unsigned long', u8: 'byte', i8: 'int8_t', char: 'char', bool: 'bool', f: 'float', str: 'String', cstr: 'Text', auto: 'auto', void: 'void', arr: 'Feld (Array)', Servo: 'Servo', LCD: 'Display', Step: 'Stepper', Serial: 'Serial', EEPROM: 'EEPROM', fn: 'Funktion' };
 const nameOf = (t) => NAMES[t] || (t?.startsWith('S:') ? t.slice(2) : t);
 
 function nearest(v, list) {

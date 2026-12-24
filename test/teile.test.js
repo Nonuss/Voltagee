@@ -110,3 +110,28 @@ test('Satz am Schieberegister: beim Lauflicht allgemein, bei stehendem Muster ge
   const { explain } = await import('../src/ui/explain.js'); const satz = (code) => { const p = leiste(470); p.code = CODE(code); const c = werte(p).c, s = new Sim(); s.setCircuit(c); s.setCode(c.code); for (let i = 0; i < 200; i++) s.advance(0.02, 5000); const p2 = c.parts.find((x) => x.type === 'hc595'); return explain(p2, s.elById.get(p2.id), s).replace(/<[^>]*>/g, ''); };
   assert.match(satz('void loop() {\n  for (int i = 0; i < 8; i++) {\n    zeig(1 << i);\n    delay(200);\n  }\n}'), /wechselt laufend/); assert.match(satz('void loop() {\n  zeig(0b00000101);\n  delay(200);\n}'), /Eingeschaltet: QA, QC\./);
 });
+
+const schritt = (code, props = {}) => aufbau((b) => { b.m = b.part('stepper', props, [44, 5], 'D8', 'D9', 'D10', 'D11', 'GND', '5V'); b.code(code); aufbau.m = b.m; });
+const dreh = (u, n, pins = '8, 10, 9, 11') => `#include <Stepper.h>\nStepper motor(2048, ${pins});\nvoid setup() {\n  ${u ? `motor.setSpeed(${u});` : ''}\n  motor.step(${n});\n}\nvoid loop() {\n}`;
+test('Schrittmotor: 2048 Schritte sind eine Umdrehung, plus gegen den Uhrzeigersinn', () => {
+  let s = schritt(dreh(15, 2048)); run(s, 4.5); near(s.st(aufbau.m.id).ang, 360, 0.2); assert.equal(s.st(aufbau.m.id).verloren, 0);
+  s = schritt(dreh(10, -512)); run(s, 0.75); near(s.st(aufbau.m.id).upm, -10, 1.2, 'halb unterwegs mit 10 Umdrehungen je Minute'); run(s, 1.5); near(s.st(aufbau.m.id).ang, -90, 0.2);
+});
+test('Schrittmotor: Strom nach Datenblatt, 50 Ohm je Spule und zwei Spulen an', () => {
+  const s = schritt(dreh(10, 5)); run(s, 0.5); near(-s.i(aufbau.m, 4), 0.172, 0.006, 'zwei Spulen'); for (const k of [0, 1, 2, 3]) assert.ok(s.i(aufbau.m, k) < 0.0015, 'ULN2003: 2,7 kOhm hinter 1,3 V, an 5 V rund 1,4 mA je Eingang');
+  const aus = schritt('void setup() {\n  for (int p = 8; p < 12; p++) {\n    pinMode(p, OUTPUT);\n  }\n}\nvoid loop() {\n}'); run(aus, 0.3); near(aus.i(aufbau.m, 5), 0, 1e-4);
+});
+test('Schrittmotor: bis 600 Schritte je Sekunde kommt er mit, darüber verliert er welche', () => {
+  for (const u of [5, 15, 17]) { const s = schritt(dreh(u, 1024)); run(s, 0.3 + 30 / u); near(s.st(aufbau.m.id).ang, 180, 0.2, `${u} je Minute`); assert.equal(s.st(aufbau.m.id).verloren, 0); }
+  for (const u of [19, 30, 60]) { const s = schritt(dreh(u, 1024)); run(s, 0.3 + 30 / u); assert.ok(s.st(aufbau.m.id).ang < 150, `${u} je Minute: ${s.st(aufbau.m.id).ang}`); assert.ok(s.st(aufbau.m.id).verloren > 80); }
+});
+test('Schrittmotor: Hinweise bei falscher Reihenfolge, zu viel Tempo und fehlendem setSpeed, und sie helfen', () => {
+  for (const [code, id] of [[dreh(10, 20000, '8, 9, 10, 11'), 'folge'], [dreh(30, 20000), 'tempo'], [dreh(0, 20000).replace('step(20000)', 'step(2)') .replace('void loop() {\n}', 'void loop() {\n  motor.step(500);\n}'), 'tempo']]) {
+    const s = schritt(code), c = s.circuit; run(s, 2); const a = advise({ c, sim: s, sound: true }).find((x) => x.id.startsWith(id)); assert.ok(a, id); a.fixes[0].run(c); const t = new Sim(); t.setCircuit(c); assert.equal(t.setCode(c.code), null); for (let i = 0; i < 100; i++) t.advance(0.02, 5000);
+    const st = t.st(c.parts.find((x) => x.type === 'stepper').id); near(Math.abs(st.upm), 10, 0.5, id); assert.ok(!advise({ c, sim: t, sound: true }).some((x) => /^(folge|tempo)/.test(x.id)));
+  }
+});
+test('Plan: Schrittmotor mit Taster, Winkel als Probe', () => {
+  const p = { titel: 'Tor', teile: { M: 'schrittmotor', T: 'button' }, verbindungen: [['5V', 'M.vcc'], ['GND', 'M.gnd', 'T.2'], ['D8', 'M.in1'], ['D9', 'M.in2'], ['D10', 'M.in3'], ['D11', 'M.in4'], ['D2', 'T.1']], code: '#include <Stepper.h>\nStepper motor(2048, 8, 10, 9, 11);\nvoid setup() {\n  pinMode(2, INPUT_PULLUP);\n  motor.setSpeed(12);\n}\nvoid loop() {\n  if (digitalRead(2) == LOW) {\n    motor.step(8);\n  }\n}', proben: [{ erwarte: { M: 'aus' } }, { setze: { T: 'gedrückt' }, warte: 1, erwarte: { M: 'an' } }, { setze: { T: 'los' }, warte: 1, erwarte: { M: [60, 85] } }] };
+  const e = ok(werte(p)); assert.equal(alsPlan(e.c).teile.SCHRITT?.typ ?? alsPlan(e.c).teile.SCHRITT1?.typ ?? alsPlan(e.c).teile.SCHRITT, 'stepper');
+});

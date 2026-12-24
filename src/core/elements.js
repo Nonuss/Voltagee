@@ -500,6 +500,41 @@ class Joystick extends El {
   stamp(S) { const n = this.n; for (const [t, a, b] of this.teile()) { S.cond(n[t], n[0], 1 / a); S.cond(n[1], n[t], 1 / b); } S.cond(n[4], n[0], this.taste()); }
   accept(S) { const i = this.i.fill(0), br = (a, b, x) => { i[a] += x; i[b] -= x; }; for (const [t, a, b] of this.teile()) { br(t, 0, this.v(S, t, 0) / a); br(1, t, this.v(S, 1, t) / b); } br(4, 0, this.v(S, 4, 0) * this.taste()); }
 }
+// Schrittmotor 28BYJ-48 (5 V, 50 Ohm je Spule, Getriebe 1 zu 64) auf der Treiberplatine mit ULN2003.
+// Klemmen IN1 bis IN4, GND, 5 V. IN1 und IN3 ziehen den Läufer in entgegengesetzte Richtungen, IN2 und IN4 ebenso.
+// Der Läufer dreht dem Feld nach: dδ/dt = -ω · sin δ. ω ist so gewählt, dass er an 5 V ohne Last bis 600 volle Schritte je Sekunde mitkommt (Datenblatt).
+export const SCHRITT = { gnd: 4, vcc: 5, umdrehung: 2048, max: 600 };
+const TREIBER = 0.7, SPULE = 52; // ULN2003: rund 0,9 V bei 100 mA, dazu 50 Ohm Wicklung
+const FELD = Math.SQRT2 * ((4.95 - TREIBER) / SPULE), FOLGT = 1.763 * SCHRITT.max;
+const grad180 = (x) => x - 360 * Math.round(x / 360);
+class Stepper extends El {
+  constructor(...a) { super(...a); this.nonlinear = true; const st = this.st; st.el ??= 0; st.soll ??= st.el; st.ang ??= 0; st.v ??= 0; st.upm ??= 0; st.verloren ??= 0; st.gegen ??= 0; st.hell ??= [0, 0, 0, 0]; }
+  zweige(V) { // [von, nach, Strom, Leitwert]
+    const { gnd, vcc } = SCHRITT, Z = [[vcc, gnd, 1e-6 * V(vcc, gnd), 1e-6]];
+    for (let k = 0; k < 4; k++) {
+      const e = V(k, gnd), u = V(vcc, gnd), f = Math.max(0, Math.min(1, (e - 1.4) / 0.8)); Z.push([k, gnd, e > 1.3 ? (e - 1.3) / 2700 + 1.3e-5 : e * 1e-5, e > 1.3 ? 1 / 2700 : 1e-5]);
+      if (f && u > TREIBER) Z.push([vcc, gnd, (f * (u - TREIBER)) / SPULE, f / SPULE, k]); if (f && u > 2.6) Z.push([vcc, gnd, (f * (u - 2.6)) / 1000, f / 1000]);
+    }
+    return Z;
+  }
+  stamp(S) { const n = this.n, V = (a, b) => S.v(n[a]) - S.v(n[b]); for (const [a, b, i, g] of this.zweige(V)) { S.cond(n[a], n[b], g); S.cur(n[a], n[b], i - g * V(a, b)); } }
+  accept(S) {
+    const st = this.st, I = [0, 0, 0, 0], dt = S.dt; this.i.fill(0); for (const [a, b, i, , k] of this.zweige((x, y) => this.v(S, x, y))) { this.i[a] += i; this.i[b] -= i; if (k !== undefined) I[k] = i; }
+    const x = I[0] - I[2], y = I[1] - I[3], F = Math.hypot(x, y), vor = st.el;
+    let an = 0; for (let k = 0; k < 4; k++) if (I[k] > 0.01) an |= 1 << k; if (an !== st.an) { st.an = an; st.seit = 0; } st.seit += dt;
+    const e = Math.exp(-dt / 0.005); st.hast = (st.hast || 0) * e + (an && st.seit <= 3e-5 ? 1 : 0) * (1 - e); if (st.hast > 0.5) st.fehlt = S.t1; // so schnell kann er gar nicht folgen
+    if (F > 0.012 && st.seit > 3e-5) { // Unter 12 mA hält ihn das Getriebe fest. Was kürzer als 30 µs dauert, während die Pins nacheinander schalten, bewegt ihn nicht
+      const ziel = (Math.atan2(y, x) * 180) / Math.PI, s = grad180(ziel - st.soll); let d = grad180(ziel - st.el);
+      if (Math.abs(s) > 179.5) { if (!st.offen) { st.offen = true; st.hin = -(st.hin || 1); } } else st.soll += s; // genau gegenüber zieht ihn nichts in eine bestimmte Richtung, er zappelt hin und her
+      if (st.offen && Math.abs(d) < 90) { st.offen = false; st.soll = st.el + d; }
+      if (Math.abs(d) > 179.5) d = 179.5 * (st.hin || 1);
+      const r = (2 * Math.atan(Math.tan((d * Math.PI) / 360) * Math.exp((-FOLGT * F * dt) / FELD)) * 180) / Math.PI; st.el += d - r;
+      const ab = st.soll - st.el; if (Math.abs(ab) > 200) { const k = Math.round(ab / 360); st.soll -= 360 * k; st.verloren += 4 * Math.abs(k); st.fehlt = S.t1; }
+    }
+    const a = Math.exp(-dt / 0.3); st.v = st.v * a + ((st.el - vor) / dt) * (1 - a); st.upm = ((st.v / 90) * 60) / SCHRITT.umdrehung; st.ang = ((st.el / 90) * 360) / SCHRITT.umdrehung;
+    const b = Math.exp(-dt), g = (I[0] > 0.01 && I[2] > 0.01) || (I[1] > 0.01 && I[3] > 0.01) ? 1 : 0; st.gegen = st.gegen * b + g * (1 - b); const h = Math.exp(-dt / 0.05); for (let k = 0; k < 4; k++) st.hell[k] = st.hell[k] * h + (I[k] > 0.01 ? 1 : 0) * (1 - h);
+  }
+}
 class Reed extends Contacts { pairs() { return [[0, 1, !!this.p.magnet]]; } }
 // Solarmodul 6 V, 1 W: zwölf Zellen in Reihe. Bei voller Sonne 183 mA Kurzschlussstrom und 7,2 V im Leerlauf
 export function solarIV(v, sonne) { const l = 0.183 * (sonne / 1000), [i, g] = diodeIV(v + l, 3.2e-9, 0.4033, 1); return [i - l + v * 1e-4, g + 1e-4]; } // l mal 1 Ohm Innenwiderstand
@@ -638,6 +673,7 @@ export function makeElement(part, n, st, env) {
     case 'l293d': return new L293d(part, n, st, env);
     case 'pir': return new Pir(part, n, st);
     case 'joystick': return new Joystick(part, n, st);
+    case 'stepper': return new Stepper(part, n, st);
     case 'reed': return new Reed(part, n, st);
     case 'solar': return new Solar(part, n, st);
     default: return null;

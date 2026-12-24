@@ -19,7 +19,7 @@ const toPin = (k, p, t, pin) => k.loose(p, t) && (p.ends && k.ct(p, t) && !k.sea
 
 export const NEEDS = {
   led: [0, 1], buzzer: [0, 1], piezo: [0, 1], motor: [0, 1], lamp: [0, 1], resistor: [0, 1], coil: [0, 1], fuse: [0, 1], diode: [0, 1], zener: [0, 1], elko: [0, 1], kerko: [0, 1], ldr: [0, 1], ntc: [0, 1], button: [0, 1], slide: [1], pot: [0, 1, 2],
-  tmp36: [0, 1, 2], sonar: [0, 1, 2, 3], lcd: [0, 1, 2, 3], servo: [0, 1, 2], rgb: [1], seg7: [2], relay: [0, 1], npn: [0, 1, 2], pnp: [0, 1, 2], mosfet: [0, 1, 2], ne555: [0, 1, 3, 5, 7], trafo: [0, 1], meter: [0, 1],
+  tmp36: [0, 1, 2], sonar: [0, 1, 2, 3], lcd: [0, 1, 2, 3], servo: [0, 1, 2], stepper: [0, 1, 2, 3, 4, 5], rgb: [1], seg7: [2], relay: [0, 1], npn: [0, 1, 2], pnp: [0, 1, 2], mosfet: [0, 1, 2], ne555: [0, 1, 3, 5, 7], trafo: [0, 1], meter: [0, 1],
   reed: [0, 1], pir: [0, 1, 2], joystick: [0, 1], hc595: [HC595.vcc, HC595.gnd, HC595.ser, HC595.takt, HC595.uebernahme, HC595.clr, HC595.oe], l293d: [L293.vcc, L293.vm, L293.gnd],
 };
 // Beim Motortreiber zählen nur die Hälften, an denen etwas hängt
@@ -58,6 +58,7 @@ export const recipe = {
   relay(k, p) { k.seat(p); if (k.uno) driver(k, p); else { toPlus(k, p, 0); toGnd(k, p, 1); } },
   lamp(k, p) { if (k.uno) driver(k, p); else { toPlus(k, p, 0); toGnd(k, p, 1); } },
   servo(k, p) { toGnd(k, p, 0); toPlus(k, p, 1); if (k.loose(p, 2)) k.link(p, 2, k.pin(k.freePin('pwm'))); },
+  stepper(k, p) { toGnd(k, p, 4); toPlus(k, p, 5); for (const t of [0, 1, 2, 3]) if (k.loose(p, t)) k.link(p, t, k.pin(k.freePin(8 + t))); },
   button(k, p) { k.seat(p); if (k.loose(p, 0)) toPin(k, p, 0, k.freePin(2)); toGnd(k, p, 1); },
   slide(k, p) { k.seat(p); if (k.loose(p, 1)) toPin(k, p, 1, k.freePin(4)); toGnd(k, p, 0); toPlus(k, p, 2); },
   pot(k, p) { k.seat(p); toPlus(k, p, 2); if (k.uno && k.loose(p, 1)) toPin(k, p, 1, k.freePin('a')); toGnd(k, p, 0); },

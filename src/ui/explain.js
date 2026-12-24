@@ -24,6 +24,7 @@ export function explain(p, e, sim) {
     case 'pnp': { const ic = Math.abs(Q.m[0]), ib = Math.abs(Q.m[1]); return ic < 2e-6 ? 'Er sperrt.' : `${A(ib)} aus der Basis schalten ${A(ic)} vom Emitter zum Kollektor.`; }
     case 'mosfet': { const g = v(0) - v(2); return Math.abs(Q.m[1]) < 2e-6 ? `Er sperrt. Am Gate liegen ${V(g)}.` : `Am Gate liegen ${V(g)}, deshalb leitet er ${A(Q.m[1])}. In das Gate selbst fließt fast nichts.`; }
     case 'relay': return st.pos > 0.9 ? 'Angezogen: COM ist mit NO verbunden.' : 'Abgefallen: COM ist mit NC verbunden.';
+    case 'stepper': { const U = v(5) - v(4), w = Math.round(Math.abs(st.ang)), um = si(Math.round(Math.abs(st.upm) * 10) / 10 || 0, ''); if (U < 2) return 'Der Treiber hat keinen Strom. Plus gehört an 5 V, Minus an GND.'; return Math.abs(st.upm) > 0.15 ? `Er dreht sich ${st.upm > 0 ? 'gegen den' : 'im'} Uhrzeigersinn, rund ${um.trim()} Umdrehungen je Minute.` : `Er steht. Seit dem Start hat er sich insgesamt um ${w} Grad gedreht${w ? (st.ang > 0 ? ', gegen den Uhrzeigersinn' : ', im Uhrzeigersinn') : ''}.${Ir > 0.05 ? ` Die Spulen halten ihn fest und brauchen dafür ${A(Q.m[5])}.` : ''}`; }
     case 'servo': return `Er steht auf ${Math.round(st.ang ?? 90)} Grad.`;
     case 'ldr': case 'ntc': return small ? 'Es fließt kein Strom durch den Sensor.' : `Sein Widerstand beträgt gerade ${si(Math.abs(u / I), 'Ω')}.`;
     case 'tmp36': return `Er gibt ${V(v(1) - v(2))} aus.`;

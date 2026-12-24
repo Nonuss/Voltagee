@@ -411,6 +411,27 @@ void loop() {
   motor(0);
   delay(1000);
 }`); } },
+  { id: 'sekundenzeiger', group: 'kraft', title: 'Sekundenzeiger', text: 'Ein Schrittmotor dreht einen Zeiger in genau einer Minute einmal herum.', lex: ['schrittmotor', 'magnetfeld', 'code'], tryit: 'Teil durch 3600 statt durch 60, dann hast du einen Minutenzeiger. Und sieh dir die vier LEDs am Treiber an.', make() {
+    const k = kit('unten'); k.gnd(); k.v5(); k.P('Der Motor hängt schon am Treiber. Dessen Minus kommt an GND, Plus an 5 V, und IN1 bis IN4 kommen an die Pins 8 bis 11.', 'stepper', {}, [44, 18], 'D8', 'D9', 'D10', 'D11', '-u25', '+u25');
+    return code(k, `
+#include <Stepper.h>
+
+const int SCHRITTE = 2048;               // für eine ganze Umdrehung
+
+// Reihenfolge der Pins: IN1, IN3, IN2, IN4
+Stepper motor(SCHRITTE, 8, 10, 9, 11);
+long gemacht = 0;
+
+void setup() {
+  motor.setSpeed(10);                    // Umdrehungen je Minute
+}
+
+void loop() {
+  long sekunden = millis() / 1000;
+  long soll = sekunden * SCHRITTE / 60;  // so weit gehört der Zeiger
+  motor.step(gemacht - soll);            // minus heißt im Uhrzeigersinn
+  gemacht = soll;
+}`); } },
   { id: 'joystickservo', group: 'kraft', title: 'Servo mit Joystick', text: 'Du kippst den Joystick, der Servo fährt mit. So steuert man Roboterarme.', lex: ['joystick', 'servo', 'adc'], tryit: 'Zieh am Joystick und lass los. Bau dann eine Zeile ein, die den Servo beim Loslassen stehen lässt, statt in die Mitte zurückzufahren.', make() {
     const k = kit('oben'); k.gnd(); k.v5(); k.P('Zwei Potentiometer und ein Taster in einem. Hier brauchst du nur die Richtung links und rechts, sie geht an A0.', 'joystick', {}, [37, 4], '-o21', '+o21', 'A0'); k.P('Braun an GND, Rot an 5 V, Orange an Pin 9 für das Signal.', 'servo', {}, [38, -14], '-o24', '+o24', 'D9');
     return code(k, `

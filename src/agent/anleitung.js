@@ -54,7 +54,7 @@ ${JSON.stringify(BEISPIEL, null, 2).replace(/\[\n\s+("[^"\n]+"),\n\s+("[^"\n]+")
 - Jede Probe kennt nur \`was\`, \`setze\`, \`sende\`, \`warte\` und \`erwarte\`, jedes höchstens einmal. Zuerst wird gesetzt und gesendet, dann gewartet, dann geprüft. Passiert etwas nacheinander, etwa erst erwärmen und dann abkühlen, schreib dafür mehrere Proben.
 - \`sende\`: Text an den seriellen Monitor.
 - \`warte\`: Sekunden bis zur Prüfung, ohne Angabe 0.5, höchstens 20.
-- \`erwarte\`: \`"an"\`, \`"aus"\` oder \`"blinkt"\` für LED, Lampe, Summer, Piezo, Motor und Relais. Servo: Winkel \`90\` oder Bereich \`[80, 100]\`. LCD: ein Text, der darauf stehen muss. \`"seriell"\`: ein Text, der seit dem Start im Monitor aufgetaucht ist. Bei Zahlen mit Einheit wie \`250 cm\` sind 1 Prozent Abweichung erlaubt. \`"R1.2": [2.4, 2.6]\`: Spannung gegen GND in Volt.
+- \`erwarte\`: \`"an"\`, \`"aus"\` oder \`"blinkt"\` für LED, Lampe, Summer, Piezo, Motor und Relais. Servo: Winkel \`90\` oder Bereich \`[80, 100]\`. Schrittmotor: \`"an"\`, solange er sich dreht, oder wie viele Grad er sich seit dem Start gedreht hat, gegen den Uhrzeigersinn positiv, zum Beispiel \`[85, 95]\`. LCD: ein Text, der darauf stehen muss. \`"seriell"\`: ein Text, der seit dem Start im Monitor aufgetaucht ist. Bei Zahlen mit Einheit wie \`250 cm\` sind 1 Prozent Abweichung erlaubt. \`"R1.2": [2.4, 2.6]\`: Spannung gegen GND in Volt.
 
 ## Bauteile
 
@@ -76,6 +76,7 @@ Beim NPN PN2222A und BC547 heißen die Anschlüsse immer c, b und e, Voltagee ke
 - Schieberegister \`hc595\`: \`vcc\` und \`loeschen\` an 5V, \`gnd\` und \`oe\` an GND, \`daten\`, \`takt\` und \`uebernahme\` an je einen Pin. \`shiftOut(DATEN, TAKT, MSBFIRST, wert)\` legt Bit 0 an \`qa\` und Bit 7 an \`qh\`, sichtbar wird es, wenn \`uebernahme\` von LOW auf HIGH geht. Alle Ausgänge zusammen höchstens 70 mA: 470 Ω je LED, bei Grün, Blau und Weiß 330 Ω. Für mehr Ausgänge \`weiter\` an \`daten\` des nächsten Chips.
 - Motor in beide Richtungen: \`l293d\` mit \`vcc\` und \`vmotor\` an 5V und \`gnd\` an GND, Motor zwischen \`aus1\` und \`aus2\`. \`ein1\` und \`ein2\` bestimmen die Richtung, \`en12\` an einem PWM-Pin die Drehzahl. Die Freilaufdioden sind eingebaut. Rund 1,5 V bleiben im Chip.
 - \`pir\` liefert 3,3 V, solange sich jemand bewegt und danach noch so viele Sekunden wie \`zeit\`. \`reed\` zwischen Pin und GND mit \`INPUT_PULLUP\`, mit Magnet liest man LOW. Der Joystick braucht \`gnd\`, \`vcc\`, \`x\` und \`y\` an analogen Pins, \`taste\` mit \`INPUT_PULLUP\`. Links und oben sind 0, die Mitte liegt nur ungefähr bei 512.
+- Schrittmotor \`stepper\`: \`vcc\` an 5V, \`gnd\` an GND, \`in1\` bis \`in4\` an vier Pins. Der Treiber ist dabei, er braucht keinen MOSFET. Mit \`Stepper.h\` in dieser Reihenfolge: \`Stepper motor(2048, IN1, IN3, IN2, IN4);\`, dann \`setSpeed(10)\` in \`setup()\`, höchstens 15. 2048 Schritte sind eine Umdrehung, positiv gegen den Uhrzeigersinn. \`step()\` kommt erst zurück, wenn alle Schritte getan sind. Soll nebenbei etwas anderes laufen, mach kleine Portionen.
 - Ein Solarmodul \`solar\` liefert höchstens 183 mA und ist nur für Aufbauten ohne Arduino gedacht.
 - Das LCD hängt an A4 (\`sda\`) und A5 (\`scl\`). Dann sind diese beiden Pins vergeben. Adresse 0x27, 16 Zeichen, 2 Zeilen. Starten mit \`lcd.init()\` und \`lcd.backlight()\`, das dauert eine gute Sekunde.
 - Lass D0 und D1 frei, sie gehören dem seriellen Monitor.
@@ -86,7 +87,7 @@ Beim NPN PN2222A und BC547 heißen die Anschlüsse immer c, b und e, Voltagee ke
 Voltagee versteht einen Teil von C++. Zahlen verhalten sich wie am Uno: \`int\` hat 16 Bit, für \`millis()\` nimm \`unsigned long\`.
 
 - Funktionen: ${[...BEFEHLE.funktionen, 'abs', 'min', 'max', 'sq', 'constrain', 'sizeof'].map((x) => `\`${x}\``).join(', ')}
-- Bibliotheken: \`Servo.h\`, \`LiquidCrystal_I2C.h\`, \`EEPROM.h\`, \`Wire.h\`
+- Bibliotheken: \`Servo.h\`, \`Stepper.h\`, \`LiquidCrystal_I2C.h\`, \`EEPROM.h\`, \`Wire.h\`
 ${Object.entries(BEFEHLE.klassen).map(([k, v]) => `- ${k}: ${v.map((x) => `\`${x}\``).join(', ')}`).join('\n')}
 - Erlaubt sind eigene Funktionen mit Vorgabewerten und Referenzen wie \`int &x\`, Felder, \`struct\` ohne eigene Funktionen darin, \`typedef\`, \`enum\`, \`switch\`, \`static\`, \`constexpr\`, \`auto\`, \`const char*\` für Text, \`for (int x : feld)\`, \`#define\` mit und ohne Klammern und \`#ifdef\`.
 - Text und Zahl verbindest du mit \`String("Wert: ") + zahl\`, nie mit \`"Wert: " + zahl\`.
