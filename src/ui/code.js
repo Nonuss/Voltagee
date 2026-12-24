@@ -4,6 +4,7 @@ import { icon } from './icons.js';
 import { DEFAULT_CODE } from '../core/build.js';
 import { si } from '../parts/catalog.js';
 import { UNO_PINS } from '../core/elements.js';
+import { initSchritt, zusehen, laeuft, schrittText, tickSchritt } from './schritt.js';
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const KW = /^(void|int|long|float|double|bool|boolean|char|byte|word|unsigned|signed|short|const|static|String|if|else|for|while|do|switch|case|default|break|continue|return|true|false|HIGH|LOW|INPUT|OUTPUT|INPUT_PULLUP|LED_BUILTIN|A[0-5]|uint8_t|uint16_t|uint32_t|int8_t|int16_t|int32_t|size_t|enum|Servo|LiquidCrystal_I2C)$/;
@@ -22,7 +23,7 @@ function paint() {
 }
 function status() {
   const has = app.c.parts.some((p) => p.type === 'uno'), e = app.codeError, h = app.sim.uno.halted; let t = '', cls = '';
-  if (e) { t = `Zeile ${e.line}: ${e.msg}`; cls = 'bad'; } else if (h) { t = `Angehalten in Zeile ${h.line}: ${h.msg}`; cls = 'bad'; } else if (!has) t = 'Der Code läuft erst, wenn ein Arduino im Aufbau liegt.'; else if (!app.sim.unoEl?.on) t = 'Der Arduino hat keinen Strom.'; else t = 'Läuft auf dem Arduino.';
+  if (e) { t = `Zeile ${e.line}: ${e.msg}`; cls = 'bad'; } else if (h) { t = `Angehalten in Zeile ${h.line}: ${h.msg}`; cls = 'bad'; } else if (!has) t = 'Der Code läuft erst, wenn ein Arduino im Aufbau liegt.'; else if (!app.sim.unoEl?.on) t = 'Der Arduino hat keinen Strom.'; else t = laeuft() ? schrittText() : 'Läuft auf dem Arduino.';
   if (msg.__t !== t) { msg.__t = t; msg.textContent = t; msg.className = `cmsg ${cls}`; }
 }
 const run = () => { clearTimeout(timer); setCode(ta.value, true); paint(); status(); };
@@ -36,7 +37,7 @@ export function gotoLine(n) { showTab('code'); const ls = ta.value.split('\n'), 
 export function initCode(r) {
   root = r;
   r.innerHTML = `<div class="dhead"><div role="tablist" class="tabs"><button role="tab" data-tab="code">${icon('code')}Code</button><button role="tab" data-tab="serial">${icon('terminal-window')}Serieller Monitor</button><button role="tab" data-tab="scope">${icon('wave-sine')}Oszilloskop</button></div><button class="fold ib" aria-label="Bereich auf- oder zuklappen">${icon('caret-down')}</button></div>
-  <div class="pane" data-pane="code"><div class="ed"><div class="gut" aria-hidden="true"></div><div class="edin"><pre aria-hidden="true"></pre><textarea spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Arduino-Code"></textarea></div></div><div class="cfoot"><p class="cmsg" role="status"></p><button class="btn sm" data-a="reset">${icon('arrow-counter-clockwise')}Neu starten</button><button class="btn sm" data-a="copy">${icon('copy')}Kopieren</button><button class="btn sm" data-a="ino">${icon('download-simple')}Als .ino sichern</button></div></div>
+  <div class="pane" data-pane="code"><div class="ed"><div class="gut" aria-hidden="true"></div><div class="edin"><pre aria-hidden="true"></pre><textarea spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Arduino-Code"></textarea></div></div><div class="schr" hidden aria-live="polite"></div><div class="cfoot"><p class="cmsg" role="status"></p><div class="sbar" hidden></div><button class="btn sm" data-a="zusehen">${icon('eye')}Zeile für Zeile</button><button class="btn sm" data-a="reset">${icon('arrow-counter-clockwise')}Neu starten</button><button class="btn sm" data-a="copy">${icon('copy')}Kopieren</button><button class="btn sm" data-a="ino">${icon('download-simple')}Als .ino sichern</button></div></div>
   <div class="pane" data-pane="serial" hidden><pre class="ser" tabindex="0" aria-label="Ausgabe"></pre><form class="cfoot"><label class="vh" for="serin">Nachricht an den Arduino</label><input id="serin" autocomplete="off" placeholder="Nachricht an den Arduino"><button class="btn sm">Senden</button><button type="button" class="btn sm" data-a="clr">Leeren</button></form></div>
   <div class="pane" data-pane="scope" hidden><div class="scw"><canvas></canvas><div class="scc"><div class="chs"></div><label>Zeitfenster<select class="tb">${[[0.002, '2 ms'], [0.01, '10 ms'], [0.05, '50 ms'], [0.2, '200 ms'], [1, '1 s'], [5, '5 s'], [20, '20 s']].map(([v, l]) => `<option value="${v}"${v === 1 ? ' selected' : ''}>${l}</option>`).join('')}</select></label><button class="btn sm" data-a="probe">${icon('crosshair-simple')}Messspitze setzen</button></div></div></div>`;
   ta = r.querySelector('textarea'); pre = r.querySelector('.edin pre'); gut = r.querySelector('.gut'); msg = r.querySelector('.cmsg'); ser = r.querySelector('.ser'); serIn = r.querySelector('#serin');
@@ -55,6 +56,7 @@ export function initCode(r) {
   r.addEventListener('click', async (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
     if (a === 'reset') { run(); app.sim.resetUno(); toast('Das Programm startet neu.'); }
+    if (a === 'zusehen') schrittStart();
     if (a === 'copy') { try { await navigator.clipboard.writeText(ta.value); toast('Code kopiert.'); } catch { ta.select(); document.execCommand('copy'); toast('Code kopiert.'); } }
     if (a === 'ino') { const u = URL.createObjectURL(new Blob([ta.value], { type: 'text/plain' })), l = Object.assign(document.createElement('a'), { href: u, download: 'voltagee.ino' }); l.click(); setTimeout(() => URL.revokeObjectURL(u), 1000); }
     if (a === 'clr') { app.sim.uno.serial = []; ser.textContent = ''; }
@@ -65,6 +67,11 @@ export function initCode(r) {
   scope = { cv: r.querySelector('.scw canvas'), ch: [], T: [], V: [[], [], []], win: 1 }; scope.auto = true; r.querySelector('.tb').onchange = (e) => { scope.auto = false; scope.win = +e.target.value; wipe(); };
   on('code open', () => { ta.value = app.c.code || DEFAULT_CODE; paint(); scope.ch = []; scope.auto = true; setWin(1); chs(); wipe(); }); on('circuit compiled', () => { paint(); status(); });
   ta.value = app.c.code || DEFAULT_CODE; paint(); showTab('code', false); chs();
+  initSchritt({ pane: r.querySelector('[data-pane=code]'), edin: r.querySelector('.edin'), ta, highlight, status });
+}
+export function schrittStart() {
+  if (app.codeError) return gotoLine(app.codeError.line); if (!app.sim.unoEl) return toast('Leg zuerst einen Arduino auf die Werkbank.');
+  showTab('code'); zusehen(true);
 }
 // ---------- Oszilloskop ----------
 const CC = ['#f5c451', '#6fd3ff', '#8ee28a'];
@@ -94,7 +101,8 @@ function drawScope() {
   if (want) setWin(want); else if (scope.auto && win < 1 && b - a < 0.2 && T.at(-1) - T[0] > win * 2.5) setWin(1);
 }
 let sn = -1, fr = 0;
-export function tickCode() {
+export function tickCode(dt = 0) {
+  tickSchritt(dt);
   const { sim } = app; for (const c of scope.ch) c.net = sim.nl?.netAt(c.x, c.y) ?? -1; sim.probe = drawer.open && tab === 'scope' && scope.ch.length ? sample : null; sim.probeDt = Math.max(scope.win / 200, 4e-5);
   if (!drawer.open) return; if ((++fr & 7) === 0) { status(); const l = sim.uno.halted?.line; if (l !== tickCode.l) { tickCode.l = l; paint(); } }
   if (tab === 'serial' && sn !== sim.uno.serialN) { sn = sim.uno.serialN; const end = ser.scrollHeight - ser.scrollTop - ser.clientHeight < 30; ser.textContent = sim.uno.serial.map((x) => x.s).join(''); if (end) ser.scrollTop = 1e9; }

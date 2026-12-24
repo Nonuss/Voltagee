@@ -59,7 +59,7 @@ function frame(now) {
     if (app.running && app.c.parts.length) { const want = dt * app.speed, did = (app.sim.setWindow(app.speed), app.sim.advance(want, 10)); app.load += ((want > 0 ? did / want : 1) - app.load) * 0.05; }
     updateParts();
     if (app.view === 'strom') { drawFlow(dt); dark = true; } else if (dark) { clearFlow(); dark = false; }
-    tickCode(); tickTut(dt); if (n % 6 === 0) tickSide(); if (n % 24 === 0) refresh();
+    tickCode(dt); tickTut(dt); if (n % 6 === 0) tickSide(); if (n % 24 === 0) refresh();
   } else if (app.view === 'nachschlagen') tickBook(dt);
   tickSound(); requestAnimationFrame(frame);
 }

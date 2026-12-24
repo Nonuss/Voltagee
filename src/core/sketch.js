@@ -533,7 +533,11 @@ export function compileSketch(src) {
     need(';');
     return out.join('');
   }
-  const mark = (line) => `rt.line=${line};rt.us+=1;`;
+  // Schritt für Schritt: An jeder Zeile kann das Programm anhalten und seine Variablen zeigen
+  const mark = (line) => {
+    const V = new Map(); for (const sc of scopes) for (const [n, i] of sc) { V.delete(n); if (!i.cst && (isNum(i.ty) || istText(i) || (i.ty === 'arr' && (isNum(i.el) || i.el === 'str')))) V.set(n, i); }
+    return `rt.line=${line};rt.us+=1;if(rt.schritt)yield* rt.halt(${line},[${[...V].map(([n, i]) => `['${n}','${i.ty === 'arr' ? i.el : i.ty}',()=>${i.js}]`).join(',')}]);`;
+  };
   function block() {
     need('{');
     scopes.push(new Map());
@@ -545,15 +549,18 @@ export function compileSketch(src) {
   }
   const edge = 'if(rt.us>rt.limit)yield;';
   function body() { scopes.push(new Map()); const s = stmt(); scopes.pop(); return s.startsWith('{') ? s : `{${s}}`; }
-  function parenCond() {
+  const quelle = (a, b) => toks.slice(a, b).map((t, i, L) => (t.t === 'str' ? JSON.stringify(t.v) : String(t.roh ?? t.v)) + (L[i + 1] && (/^[\w"]/.test(L[i + 1].roh ?? L[i + 1].v) || t.t !== 'op') && !/^[.()\[\],;]/.test(L[i + 1].v) && !/^[.(!\[]/.test(t.v) ? ' ' : t.t === 'op' && !/^[.()!\[\]]/.test(t.v) ? ' ' : '')).join('').trim();
+  // Bedingungen erzählen im Schrittlauf, wie sie ausgegangen sind
+  const bed = (js, a, b) => `(rt.schritt?rt.bed(${js},${JSON.stringify(quelle(a, b))}):${js})`;
+  function parenCond(zahl) {
     need('(');
     if (is(')')) err('In der Klammer fehlt eine Bedingung.');
     const line = peek().line;
     const start = p;
     const e = expr();
     if (toks[start + 1]?.v === '=' && toks[start].t === 'id') err('Zum Vergleichen brauchst du zwei Gleichheitszeichen ( == ). Ein einzelnes = weist einen Wert zu.', line);
-    need(')');
-    return cond(e);
+    const c = cond(e), end = p; need(')');
+    return zahl ? c : bed(c, start, end);
   }
   function stmt() {
     const t = peek();
@@ -588,14 +595,14 @@ export function compileSketch(src) {
             p = merk;
           }
           if (!eat(';')) init = typeAhead() ? declVars(false) : (() => { let s = expr().js; while (eat(',')) s += ',' + expr().js; need(';'); return s + ';'; })();
-          const c = is(';') ? '1' : cond(expr()); need(';');
+          const ca = p, c = is(';') ? '1' : bed(cond(expr()), ca, p); need(';');
           let step = '';
           if (!is(')')) { step = expr().js; while (eat(',')) step += ',' + expr().js; }
           need(')'); loopDepth++; const b = body(); loopDepth--; scopes.pop();
           return `{${mark(t.line)}${init}for(;${c};${step}){${edge}${mark(t.line)}${b}}}`;
         }
         case 'switch': {
-          p++; const v = parenCond(); need('{'); switchDepth++; scopes.push(new Map());
+          p++; const v = parenCond(true); need('{'); switchDepth++; scopes.push(new Map());
           let s = `${mark(t.line)}switch(${v}){`;
           while (!is('}')) {
             if (isId('case')) { p++; const e = ternary(); need(':'); s += `case ${e.js}:`; }

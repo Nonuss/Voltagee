@@ -2,6 +2,7 @@
 import { compileSketch, SketchError } from './sketch.js';
 
 export const PWM_PERIOD = { 3: 2040, 9: 2040, 10: 2040, 11: 2040, 5: 1024, 6: 1024 }; // µs: 490 Hz und 977 Hz
+const pinLabel = (n) => (n < 14 ? n : `A${n - 14}`);
 export const pinName = (n) => (n < 14 ? `D${n}` : `A${n - 14}`);
 
 const trunc32 = (x) => x | 0;
@@ -13,6 +14,7 @@ export class Uno {
     this.error = null;
     this.sense = () => 0; // Spannung am Pin, setzt die Simulation
     this.vref = () => 5;
+    this.schritt = false; // Programm hält an jeder Zeile an, die Schaltung läuft weiter
     this.S = {
       length: (s) => s.length, toInt: (s) => trunc32(parseInt(s, 10) || 0), toFloat: (s) => Math.fround(parseFloat(s) || 0),
       charAt: (s, i) => this.charAt(s, i), indexOf: (s, c) => s.indexOf(typeof c === 'number' ? String.fromCharCode(c) : c),
@@ -27,7 +29,7 @@ export class Uno {
     this.us = 0; this.t0 = null; this.limit = 0; this.simUs = 0; this.line = 0; this.depth = 0;
     this.dirty = false; this.poll = false; this.seed = 1; this.changed = true;
     this.flipAt = undefined; this.rx = []; this.tx = 0; this.baud = 0; this.halted = null;
-    this.lcd = null;
+    this.lcd = null; this.stop = null; this.pause = 0; this.tat = [];
     this.gen = this.program && !this.error ? this.start() : null;
   }
   start() {
@@ -46,7 +48,7 @@ export class Uno {
   // Programm laufen lassen, bis es auf die Schaltung warten muss. now, limit in µs
   run(now, limit) {
     this.simUs = now; this.limit = limit;
-    if (!this.gen) return;
+    if (!this.gen || this.stop) return;
     if (this.us < now - 1e6) this.us = now;
     let guard = 0;
     while (this.poll || this.us <= now + 1e-6) {
@@ -58,10 +60,21 @@ export class Uno {
         this.gen = null; return;
       }
       if (r.done) { this.gen = null; return; }
+      if (this.stop) return;
       if (this.poll || this.dirty || ++guard > 20000) return;
     }
   }
-  nextWake() { return this.gen ? this.us : Infinity; }
+  nextWake() { return this.gen && !this.stop ? this.us : Infinity; }
+  // Schrittlauf: anhalten, Variablen lesen, weiter. Die Uhr des Programms steht, solange es angehalten ist.
+  *halt(line, vars) {
+    const V = []; for (const [n, ty, f] of vars) { try { const x = f(); V.push([n, Array.isArray(x) ? this._feld(x, ty) : this._zeig(x, ty)]); } catch { /* gibt es an dieser Stelle noch nicht */ } }
+    this.stop = { line, vars: V, tat: this.tat }; this.tat = []; yield;
+  }
+  _zeig(x, ty) { return ty === 'bool' ? (x ? 'true' : 'false') : ty === 'str' || ty === 'cstr' ? `"${x}"` : ty === 'char' ? (x > 31 && x < 127 ? `'${String.fromCharCode(x)}'` : String(x)) : this.fmt(x, ty); }
+  _feld(a, ty) { if (ty === 'char' && !Array.isArray(a[0])) return `"${this.cs(a)}"`; const L = a.slice(0, 12).map((x) => (Array.isArray(x) ? this._feld(x, ty) : this._zeig(x, ty))); return `${L.join(', ')}${a.length > 12 ? ', …' : ''}`; }
+  weiter() { if (!this.stop) return; this.stop = null; const d = this.simUs - this.us; if (d > 0) { this.us += d; this.pause += d; } }
+  sag(t) { if (this.schritt) this.tat.push(t); }
+  bed(x, text) { this.tat.push([text, x ? 'stimmt' : 'stimmt nicht']); return x; }
 
   // Pegel eines Ausgangs zur Zeit t (µs)
   level(n, t) {
@@ -101,11 +114,11 @@ export class Uno {
   tooDeep() { this.fail('Eine Funktion ruft sich endlos selbst auf. Der Speicher des Arduino ist voll.'); }
 
   *pinMode(n, m) {
-    const p = this._pin(n); yield* this._sync(4, true);
+    const p = this._pin(n); yield* this._sync(4, true); this.sag([`Pin ${pinLabel(n)}`, m === 1 ? 'ist jetzt ein Ausgang' : m === 2 ? 'ist ein Eingang mit innerem Widerstand' : 'ist ein Eingang']);
     this._set(p, { mode: m === 1 ? 1 : 0, out: m === 2 ? 1 : m === 0 ? 0 : p.out, pwm: m === 1 ? p.pwm : null });
   }
   *digitalWrite(n, v) {
-    const p = this._pin(n), o = v ? 1 : 0;
+    const p = this._pin(n), o = v ? 1 : 0; this.sag([`Pin ${pinLabel(n)}`, p.mode === 1 ? (o ? 'an, 5 V' : 'aus, 0 V') : o ? 'innerer Widerstand an' : 'innerer Widerstand aus']);
     if (p.out === o && p.pwm == null && !p.tone && !p.servo) { this.us += 4; return; }
     yield* this._sync(4, true);
     if (p.out !== o) { p.flips = (p.flips || 0) + 1; p.flipAt = this.flipAt = this.us; }
@@ -114,7 +127,7 @@ export class Uno {
   *analogWrite(n, v) {
     const p = this._pin(n);
     yield* this._sync(8, true);
-    v = trunc32(v);
+    v = trunc32(v); this.sag([`Pin ${pinLabel(n)}`, n in PWM_PERIOD ? `${Math.round(((v & 255) / 255) * 100)} % der Zeit an` : v < 128 ? 'aus, 0 V' : 'an, 5 V']);
     if (!(n in PWM_PERIOD)) this._set(p, { mode: 1, pwm: null, out: v < 128 ? 0 : 1 });
     else if (v <= 0) this._set(p, { mode: 1, pwm: null, out: 0 });
     else if (v === 255) this._set(p, { mode: 1, pwm: null, out: 1 });
@@ -125,23 +138,23 @@ export class Uno {
     if (v > 0.6 * ref) p.last = 1; else if (v < 0.3 * ref) p.last = 0;
     return p.last;
   }
-  *digitalRead(n) { const p = this._pin(n); yield* this._sync(4); p.pwm = null; return this._dig(n); }
+  *digitalRead(n) { const p = this._pin(n); yield* this._sync(4); p.pwm = null; const x = this._dig(n); this.sag([`Pin ${pinLabel(n)} gelesen`, x ? 'HIGH' : 'LOW']); return x; }
   *analogRead(n) {
     if (n < 6) n += 14;
     if (!(n >= 14 && n < 20)) this.fail('analogRead geht nur an den Pins A0 bis A5.');
     yield* this._sync(112);
     const ref = this.vref();
-    return Math.max(0, Math.min(1023, Math.floor((this.sense(n) / ref) * 1024)));
+    const u = this.sense(n), x = Math.max(0, Math.min(1023, Math.floor((u / ref) * 1024))); this.sag([`Pin ${pinLabel(n)} gemessen`, `${x}, das sind ${Math.max(0, u).toFixed(2).replace('.', ',')} V`]); return x;
   }
-  *delay(ms) { this.us += ms * 1000; yield; }
+  *delay(ms) { this.sag(['Gewartet', ms >= 1000 ? `${String(ms / 1000).replace('.', ',')} s` : `${ms} ms`]); this.us += ms * 1000; yield; }
   *delayMicroseconds(u) { this.us += u; yield; }
-  millis() { return Math.floor(this.us / 1000) >>> 0; }
-  micros() { return ((this.us / 4) | 0) * 4 >>> 0; }
+  millis() { const m = Math.floor((this.us - this.pause) / 1000) >>> 0; this.sag(['millis()', `${m}`]); return m; }
+  micros() { return (Math.floor((this.us - this.pause) / 4) * 4) >>> 0; }
   *tone(n, f, d) {
     const p = this._pin(n);
     for (const q of this.pins) if (q !== p && q.tone && q.tone.end > this.us) return;
     yield* this._sync(20, true);
-    f = Math.max(31, f & 65535);
+    f = Math.max(31, f & 65535); this.sag([`Ton an Pin ${pinLabel(n)}`, `${f} Hz`]);
     this._set(p, { mode: 1, pwm: null, out: 0, tone: { f, t0: p.tone && p.tone.end > this.us && p.tone.f === f ? p.tone.t0 : this.us, end: d ? this.us + d * 1000 : Infinity } });
   }
   *noTone(n) { const p = this._pin(n); yield* this._sync(10, true); this._set(p, { tone: null, out: 0 }); }
@@ -221,7 +234,7 @@ export class Uno {
     return String(v);
   }
   *_print(s) {
-    if (!this.baud) return;
+    if (!this.baud) return; if (s.trim()) this.sag(['Gesendet', s.trim().slice(0, 40)]);
     this.tx = Math.max(this.tx, this.us) + (s.length * 1e7) / this.baud;
     const over = this.tx - this.us - (64 * 1e7) / this.baud;
     if (over > 0) { this.us += over; yield; }
