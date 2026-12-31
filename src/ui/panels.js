@@ -8,7 +8,7 @@ import { SHAPE, terminals } from '../core/terminals.js';
 import { UNO_PINS } from '../core/elements.js';
 import { U, key } from '../core/geom.js';
 import { icon } from './icons.js';
-import { arm, armed, dragIn, disarm, zoomAt, fit, delSel, copySel, turnSel, flipSel, aim, showGhost, goTo, fieldText } from './stage.js';
+import { arm, armed, dragIn, disarm, zoomAt, fit, delSel, copySel, turnSel, flipSel, aim, mark, showGhost, goTo, fieldText } from './stage.js';
 import { netText, curText, dropText, wireText, alternating } from './werte.js';
 import { showTab, drawer, gotoLine } from './code.js';
 import { setSound } from './sound.js';
@@ -17,6 +17,7 @@ import { autoPlace } from '../core/place.js';
 import { explain } from './explain.js';
 import { lage } from './strom.js';
 import { Ruhe, Satz } from './ruhe.js';
+import { umriss } from './umriss.js';
 import { ramp, scale } from './flow.js';
 import { guideHtml, guideAct, guideTick, guideZiele } from './guide.js';
 import { raetselTick } from './raetsel.js';
@@ -47,9 +48,7 @@ function bar() {
 
 // ---------- Regal ----------
 export function thumb(type, size = 46) {
-  const p = makePart(type, 0, 0), b = type === 'board' ? { x: -1.4, y: -1.4, w: 31.8, h: 21.8 } : type === 'uno' ? { x: -2.6, y: -0.4, w: 30, h: 22 } : bounds({ parts: [p], wires: [] }); let { x, y, w, h } = b;
-  if (['led', 'ldr', 'ntc', 'kerko'].includes(type)) { y -= 3.4; h += 3.6; x -= 0.6; w += 1.2; } if (type === 'elko') { y -= 5; h += 5; x -= 0.6; w += 1.2; } if (['npn', 'pnp', 'tmp36'].includes(type)) { y -= 2.8; h += 2.6; } if (type === 'rgb') { y -= 3.6; h += 3.6; } if (type === 'pot') { x -= 1.2; w += 2.4; y -= 4; h += 3.6; } if (type === 'button') { x -= 0.4; w += 0.8; } if (type === 'slide') { x -= 1.4; w += 2.8; y -= 1; h += 1; } if (['buzzer', 'piezo'].includes(type)) { y -= 1.4; h += 2.8; } if (type === 'seg7') { x -= 0.4; w += 0.8; } if (type === 'motor') { y -= 1; h += 1; x -= 0.4; w += 0.8; }
-  if (type === 'reed') { y -= 2.2; h += 2.2; } if (type === 'battery') { x = p.x - 3.4; y = -6.4; w = 12; h = 12.4; }
+  const p = makePart(type, 0, 0), b = type === 'board' ? { x: -1.4, y: -1.4, w: 31.8, h: 21.8 } : type === 'uno' ? { x: -2.6, y: -0.4, w: 30, h: 22 } : bounds({ parts: [p], wires: [] }), { x, y, w, h } = umriss(p, b);
   const m = Math.max(w, h) * 0.04; return `<svg viewBox="${(x - m) * U} ${(y - m) * U} ${(w + 2 * m) * U} ${(h + 2 * m) * U}" width="${size}" height="${size}" aria-hidden="true">${drawPart(p)}</svg>`;
 }
 export function initShelf() {
@@ -86,6 +85,9 @@ export function initSide() {
   side = $('.side');
   side.innerHTML = `<div class="ins"></div><div class="guide" hidden></div><div class="adv"><div class="advhead"><h2><button class="falt" aria-expanded="true" aria-controls="advlist"><span></span>${icon('caret-down')}</button></h2><button class="ib close" data-close aria-label="Schließen">${icon('x')}</button></div><div class="advlist" id="advlist"></div></div><div class="lesen" hidden></div>`;
   schmal.addEventListener('change', klappen);
+  $('.melde').onclick = () => { if (document.documentElement.dataset.sheet !== 'hilfe') sheet('hilfe'); side.scrollTop = 0; $('.adv .advhead .close').focus({ preventScroll: true }); };
+  // Solange an einem Regler gezogen wird, rückt nichts darüber
+  $('.ins').addEventListener('pointerdown', (e) => { zieht = e.target.type === 'range'; }); for (const x of ['pointerup', 'pointercancel']) addEventListener(x, () => { if (zieht) { zieht = false; refresh(true); } });
   $('.adv .falt').onclick = () => { if (istOffen()) { offen = false; if (noetig) klapp.zu = true; } else { klapp.zu = false; offen = !noetig; } merken(); klappen(); };
   $('.advlist').addEventListener('click', (e) => {
     const a = e.target.closest('[data-adv]'); if (!a) return; if (e.target.closest('[data-fix]')) stand++; const it = list.find((x) => x.id === a.dataset.adv), f = e.target.closest('[data-fix]'); if (!it) return;
@@ -99,23 +101,31 @@ export function initSide() {
   on('sel circuit view', () => { inspector(true); }); on('circuit compiled', () => { stand++; }); on('circuit view compiled run', () => refresh(true)); on('gedreht', (g) => toast(`${g[0].type === 'led' ? 'Die LED' : 'Der Summer'} wurde passend gedreht. ${g[0].type === 'led' ? 'Das lange Bein' : 'Plus'} gehört zur Plusseite.`)); on('view guide open', layout); on('open', () => showGhost(null)); on('sel', () => { if (app.sel.size && matchMedia('(max-width: 899px)').matches && app.view !== 'nachschlagen') document.documentElement.classList.add('has-sel'); else document.documentElement.classList.remove('has-sel'); });
   layout();
 }
-let stumm = false; // bei der Fehlersuche verrät der Helfer nichts
+let zieht = false, stumm = false; // bei der Fehlersuche verrät der Helfer nichts
 // In einem Tutorial oder Projekt meldet sich der Helfer erst, wenn alles steckt, und nur bei einem Fehler. Vorher fehlt ja immer etwas
 const raet = () => { const g = app.guide; return !g || (!g.raetsel && (g.tut ? ['test', 'ende'].includes(g.phase) : g.done || g.at >= g.steps.length)); };
-const helfer = () => { $('.adv').hidden = app.view === 'strom' || !raet() || (!!app.guide && !schlimm); document.documentElement.classList.toggle('needs-help', schlimm && raet()); };
-let schlimm = false;
+const helfer = () => { $('.adv').hidden = app.view === 'strom' || !raet() || (!!app.guide && !schlimm); document.documentElement.classList.toggle('needs-help', schlimm && raet()); melden(); };
+let schlimm = false, kopf = null, art = '';
 function layout() {
   const st = app.view === 'strom'; document.documentElement.classList.toggle('guiding', !!app.guide && app.view === 'bauen'); $('.lesen').hidden = !st; $('.adv').hidden = true; helfer(); $('.guide').hidden = st || !app.guide; if (st) lesen(); if (app.guide) $('.guide').innerHTML = guideHtml(); if (!app.guide?.raetsel !== !stumm) { stumm = !stumm; refresh(true); } inspector(true);
 }
 export function refresh(force) {
   if (app.view === 'nachschlagen' || app.view === 'agent') return; if (app.guide) { guideTick(); }
-  if (uhr() < zeiger && !force) return; // nichts unter der Maus verschieben
+  if (zieht || (uhr() < zeiger && !force)) return; // nichts unter der Maus verschieben
   list = app.guide?.raetsel ? [] : ruhe.liste(advise(app).filter((x) => !app.guide?.tut || x.id !== 'pins') /* manches Teil bekommt seinen Code erst im nächsten Kapitel */, uhr(), stand); const s = JSON.stringify(list.map((x) => [x.id, x.level, x.title, x.text, x.fixes?.map((f) => f.label)])); werte(); if (s === sig) return helfer(); sig = s;
   const bad = list.some((x) => x.level === 'fehler'), warn = list.some((x) => x.level === 'warnung'), idle = !app.c.parts.length;
-  schlimm = bad || warn; helfer(); noetig = bad || warn || idle; if (noetig) offen = false; klappen();
-  $('.adv h2 span').textContent = idle ? 'So fängst du an' : bad ? 'Das fehlt noch' : warn ? 'Das solltest du ändern' : 'Funktioniert. Das passt dazu';
-  $('.advlist').innerHTML = list.map((x) => `<article class="ad ${x.level}" data-adv="${esc(x.id)}"><h3>${icon(LV[x.level][0])}<span>${x.title}</span></h3><p>${x.text}</p><div class="fx">${(x.fixes || []).map((f, i) => `<button class="btn${i || x.level === 'idee' ? '' : ' pri'}" data-fix="${i}">${f.label}</button>`).join('')}${x.lex ? `<a href="#/nachschlagen/${x.lex}">Warum ist das so?</a>` : ''}</div></article>`).join('') || (idle ? '<p class="calm">Sobald etwas auf der Werkbank liegt, steht hier, was noch fehlt und wie du es mit einem Klick ergänzt.</p>' : '') || '<p class="calm">Alles in Ordnung. Schalte auf „Strom“ und sieh zu, was in der Schaltung passiert.</p>';
+  schlimm = bad || warn;
+  // Die wichtigste Meldung steht groß oben, der Rest darunter. Rot heißt falsch, dunkel heißt: Da fehlt noch etwas
+  kopf = schlimm ? list[0] : null; art = !kopf ? '' : kopf.fehlt || kopf.level !== 'fehler' ? 'fehlt' : 'falsch'; helfer(); noetig = bad || warn || idle; if (noetig) offen = false; klappen();
+  $('.adv').dataset.art = art; $('.adv h2 span').innerHTML = kopf ? kopf.title : idle ? 'So fängst du an' : 'Kein Fehler gefunden. Das passt dazu';
+  $('.advlist').innerHTML = list.map((x) => `<article class="ad ${x === kopf ? 'kopf' : x.level}" data-adv="${esc(x.id)}">${x === kopf ? '' : `<h3>${icon(LV[x.level][0])}<span>${x.title}</span></h3>`}<p>${fest(x.text)}</p><div class="fx">${(x.fixes || []).map((f, i) => `<button class="btn${i || x.level === 'idee' ? '' : ' pri'}" data-fix="${i}">${fest(f.label)}</button>`).join('')}${x.lex ? `<a href="#/nachschlagen/${x.lex}">Warum ist das so?</a>` : ''}</div></article>`).join('') || (idle ? '<p class="calm">Sobald etwas auf der Werkbank liegt, steht hier, was noch fehlt und wie du es mit einem Klick ergänzt.</p>' : '') || '<p class="calm">Alles in Ordnung. Schalte auf „Strom“ und sieh zu, was in der Schaltung passiert.</p>';
   emit('advice', list);
+}
+const fest = (s) => String(s).replace(/(\d) (?=[kMmµ]?[ΩAVW]\b|[kM]?Ω)/g, '$1\u00a0'); // Zahl und Einheit bleiben in einer Zeile
+// Umrandung auf der Werkbank und am Handy der Streifen über der unteren Leiste
+function melden() {
+  const zeig = kopf && raet() && app.view === 'bauen', b = $('.melde'); mark(zeig ? kopf.targets || [] : [], zeig ? art : ''); b.hidden = !zeig; b.dataset.art = art;
+  const h = zeig ? `${icon(LV[kopf.level][0])}<span>${kopf.title}</span>${icon('caret-up')}` : ''; if (b.__h !== h) { b.__h = h; b.innerHTML = h; }
 }
 export const adviceList = () => list;
 
@@ -196,7 +206,11 @@ function lesenAct(e) {
 }
 let rm = '';
 let lt = '';
-function lageZeigen() { const t = lage(app.sim), box = $('.lage'), s = app.view === 'strom' && app.running ? t : ''; if (s === lt) return; lt = s; box.textContent = s; box.hidden = !s; }
+function lageZeigen() {
+  // Ein Fehler im Aufbau steht auch in der Stromansicht, wenn sie selbst nichts zu erklären hat
+  const strom = app.view === 'strom', f = strom && kopf?.level === 'fehler' && raet(), t = strom && app.running ? lage(app.sim) : '', box = $('.lage'), s = t || (f ? `${kopf.title}.` : ''), a = f ? art : '';
+  if (s + a === lt) return; lt = s + a; box.textContent = s; box.dataset.art = a; box.hidden = !s;
+}
 export function tickSide() { live(); if (app.guide?.tut) guideZiele(); if (app.guide?.raetsel) raetselTick(); lageZeigen(); if (app.view === 'strom') { const t = si(scale.max, 'V', 2); if (t !== rm || !$('.rmax')?.textContent) { rm = t; const m = $('.rmax'); if (m) m.textContent = t; } const a = $('.acnote'); if (a) a.hidden = !alternating(app.sim); } }
 
 // ---------- Leisten auf der Werkbank, Handy ----------

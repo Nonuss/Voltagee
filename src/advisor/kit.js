@@ -39,6 +39,12 @@ export class Kit {
     while (q.length) { const n = q.shift(); if (n !== start && stop(n)) continue; if (n === start && stop(n)) continue; for (const { p, k } of this.partsAt(n)) { if (!p || skip.has(p.id) || (solid && LIMIT.has(p.type))) continue; for (const [a, b] of PASS[p.type] || []) { const o = k === a ? b : k === b ? a : -1; if (o < 0) continue; const m = this.net(p, o); if (!seen.has(m)) { seen.add(m); via.set(m, n); q.push(m); } } } }
     seen.via = via; return seen;
   }
+  // Wie reach, aber LEDs und Dioden nur in der Richtung, in der sie leiten. vor: mit dem Strom, sonst gegen ihn
+  leitet(start, vor, skip, stop) {
+    const D = this.c.parts.filter((p) => ['led', 'diode'].includes(p.type) && !skip.has(p.id)), zu = new Set([...skip, ...D.map((p) => p.id)]), seen = new Set(), q = [start];
+    while (q.length) { for (const n of this.reach(q.shift(), zu, stop)) { if (seen.has(n)) continue; seen.add(n); if (!stop(n)) for (const p of D) if (this.net(p, vor ? 0 : 1) === n) q.push(this.net(p, vor ? 1 : 0)); } }
+    return seen;
+  }
   loose(p, k) { const ct = this.ct(p, k); return this.nl.nets[ct.net].contacts.every((o) => o.part === p.id && (o === ct || SHAPE[p.type].links?.some(([a, b]) => (a === k && b === o.term) || (b === k && a === o.term)))) ; }
   board() { return this.of('board')[0] || autoPlace(this.c, 'board'); }
   seated(p) { const s = sockets(this.c); return ends(p).every((e) => s.get(key(...e))?.site); }

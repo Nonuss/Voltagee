@@ -5,6 +5,8 @@ import { Builder, emptyCircuit, DEFAULT_CODE } from '../src/core/build.js';
 import { autoPlace } from '../src/core/place.js';
 import { advise } from '../src/advisor/index.js';
 import { CATALOG } from '../src/parts/catalog.js';
+import { raetsel } from '../src/raetsel/index.js';
+import { Ruhe } from '../src/ui/ruhe.js';
 import { clashes, ends, isWire } from '../src/core/edit.js';
 
 // Wendet so lange den ersten Vorschlag an, bis nichts mehr zu bemängeln ist
@@ -43,4 +45,22 @@ test('Display ohne Start oder mit falscher Adresse: Kästchen wie in echt und ei
   let r = lauf((c) => c); assert.ok(r.b.start && r.b.hell && !r.a.some((x) => x.startsWith('lcd')));
   r = lauf((c) => c.replace(/lcd\.init\(\);/, '')); assert.equal(r.b.zeilen[0], '\u2588'.repeat(16)); assert.ok(r.b.hell && r.a.includes('lcdstart'));
   r = lauf((c) => c.replace('0x27', '0x3F')); assert.equal(r.b.zeilen[0], '\u2588'.repeat(16)); assert.ok(r.a.includes('lcdadr'));
+});
+
+const lage = (c) => { const sim = new Sim(); sim.setCircuit(c); const err = sim.setCode(c.code || DEFAULT_CODE); for (let t = 0; t < 1.5; t += 0.05) sim.advance(0.05, 5000); return advise({ c, sim, codeError: err, sound: true }); };
+test('Zwei LEDs an einer Schiene ohne GND: der Weg verkehrt durch die andere LED zählt nicht als Rückweg', () => {
+  const r = raetsel('schiene'), c = r.make(true).c, a = lage(c); assert.equal(a[0].title, 'Der Rückweg zu GND fehlt'); assert.ok(a[0].fehlt);
+  const s = solve(c); assert.ok(!s.stuck, s.log.join(' > ')); assert.equal(s.log.length, 1); for (const l of c.parts.filter((p) => p.type === 'led')) assert.ok(Math.abs(s.sim.elById.get(l.id).mean[0]) > 5e-3, 'LED bleibt dunkel');
+  assert.ok(!lage(r.make(false).c).some((x) => x.level === 'fehler'));
+});
+test('LED zwischen zwei Pins ist erlaubt', () => {
+  const b = new Builder(); b.board(); b.uno(); b.part('led', { color: 'rot' }, 'c10', 'c11'); b.part('resistor', { r: 220 }, 'b6', 'b10'); b.wire('D9', 'a6'); b.wire('D8', 'a11'); b.code('void setup(){pinMode(8,OUTPUT);pinMode(9,OUTPUT);digitalWrite(9,HIGH);}void loop(){}');
+  assert.ok(!lage(b.c).some((x) => x.level === 'fehler'), lage(b.c).map((x) => x.title).join());
+});
+test('Servo mit eigener Batterie: gemeinsames GND statt „Kabel entfernen“', () => {
+  const c = raetsel('zwei-welten').make(true).c, a = lage(c); assert.match(a[0].title, /gemeinsames GND/); assert.match(a[0].text, /der Servo/); assert.ok(!a.some((x) => /Kabelende/.test(x.title)));
+  const s = solve(c); assert.ok(!s.stuck, s.log.join(' > ')); assert.equal(s.log.length, 1);
+});
+test('Was falsch ist, steht vor dem, was nur fehlt', () => {
+  const l = new Ruhe().liste([{ id: 'a', level: 'fehler', title: 'fehlt', text: '', fehlt: true }, { id: 'b', level: 'warnung', title: 'w', text: '' }, { id: 'c', level: 'fehler', title: 'falsch', text: '' }], 0, 0); assert.deepEqual(l.map((x) => x.id), ['c', 'a', 'b']);
 });

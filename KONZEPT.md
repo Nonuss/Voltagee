@@ -16,7 +16,7 @@
 
 **Gestaltungswerte**
 - Hell (Bauen): Matte #D5DDD9, Flächen #F4F7F5, Tinte #16211D. Dunkel (Strom): #0D1412.
-- Akzent Kupfer #B4501F, im Dunkeln #F08A4B. Rot nur für Fehler.
+- Akzent Kupfer #B4501F, im Dunkeln #F08A4B. Rot nur für Fehler, dann als volle Fläche mit großem Titel. Was nur fehlt, steht genauso groß auf Tinte.
 - Messgrößen haben überall dieselbe Farbe: Spannung, Strom, Widerstand.
 - Schrift: Schibsted Grotesk, Zahlen und Code Martian Mono.
 - Radius 6 / 10, Raster 4 px, Symbole Phosphor.

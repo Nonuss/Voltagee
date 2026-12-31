@@ -7,12 +7,13 @@ import { byId, isWire, sockets, occupancy, ends, setEnd, shiftWithAll, settle, f
 import { CATALOG, si, pinNames } from '../parts/catalog.js';
 import { umpolen } from '../advisor/richtung.js';
 import { netText, curText, dropText, wireText } from './werte.js';
+import { umriss } from './umriss.js';
 import { app, on, emit, commit, select, setProp, snapshot, changed, toast } from './app.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const el = (n, a = {}) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
 export const view = { x: 0, y: 0, k: 1, tilt: 0, px: 0, py: 0, w: 800, h: 600 };
-let root, svg, world, night, gBoard, gLie, gPart, gWire, gOver, tip, nodes = new Map(), contacts = [], sock = new Map(), M = [1, 0, 0, 1, 0, 0], drag = null, pend = null, placing = null, hover = null, ghosts = null, targets = [];
+let root, svg, world, night, gBoard, gLie, gPart, gWire, gOver, tip, nodes = new Map(), contacts = [], sock = new Map(), M = [1, 0, 0, 1, 0, 0], drag = null, pend = null, placing = null, hover = null, ghosts = null, targets = [], marken = { s: '|', ids: [], art: '' };
 const ptrs = new Map();
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -83,11 +84,15 @@ function overlay() {
     for (const n of nets) for (const site of app.sim.nl.nets[n].sites) { if (site.startsWith('p:')) { const [x, y] = site.slice(2).split(','); s += circle(x / 100, y / 100, 7, 'mate'); } else if (!s.includes(`data-s="${site}"`)) s += `<g data-s="${site}">${stripRects(site, 'mate')}</g>`; }
     if (app.sel.size === 1) { const o = byId(app.c, [...app.sel][0]); if (o && (isWire(o) || o.ends)) ends(o).forEach(([x, y], k) => { s += `<circle cx="${x * U}" cy="${y * U}" r="7" class="handle" data-handle="${k}"/>`; }); }
   }
+  if (app.view === 'bauen' && !drag) { const m = marken.ids.map((id) => byId(app.c, id)).filter((o) => o && (marken.art === 'falsch' || !app.sel.has(o.id))); if (m.length) s += `<g class="marke ${marken.art}${performance.now() - marken.seit < 500 ? ' neu' : ''}">${m.map((o) => (isWire(o) ? `<path d="${curveD(wireCurve(o))}"/>` : rand(o))).join('')}</g>`; }
   for (const t of targets) { const o = byId(app.c, t); if (!o) continue; if (isWire(o)) s += `<path d="${curveD(wireCurve(o))}" class="aim"/>`; else for (const [x, y] of o.type === 'uno' ? [[o.x + 13.5, o.y + 10.5]] : terminals(o)) s += circle(x, y, 9, 'aim'); }
   if (ghosts) s += `<g class="ghost${ghosts.bad ? ' bad' : ''}${ghosts.next ? ' next' : ''}">${ghosts.parts.map(drawPart).join('')}${ghosts.wires.map((w) => wireSvg(wireCurve(w), w.color)).join('')}${[...ghosts.parts, ...ghosts.wires].flatMap(ends).map(([x, y]) => circle(x, y, 8, 'aim')).join('')}</g>`;
   if (drag?.kind === 'wire' && drag.to) s += `<g class="ghost live">${wireSvg(wireCurve({ a: [drag.from.x, drag.from.y], b: [drag.to.x, drag.to.y] }), drag.color)}</g>`;
   gOver.innerHTML = s;
 }
+// Umrandet dauerhaft, worum es in der wichtigsten Meldung geht. art: 'falsch' oder 'fehlt'
+export function mark(ids, art) { const s = `${art}|${ids.join()}`; if (s === marken.s) return; marken = { s, ids, art, seit: performance.now() }; overlay(); }
+const rand = (o) => { const { x, y, w, h } = umriss(o), m = 0.35; return `<rect x="${(x - m) * U}" y="${(y - m) * U}" width="${(w + 2 * m) * U}" height="${(h + 2 * m) * U}" rx="9"/>`; };
 export function showGhost(g) { ghosts = g; overlay(); }
 export const ghostNow = () => ghosts;
 export function aim(ids) { targets = ids || []; overlay(); }

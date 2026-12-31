@@ -18,7 +18,7 @@ export class Ruhe {
       if (schlimmer || (t - o.an > TEXT && RANG[x.level] === RANG[o.x.level] && (x.title !== o.x.title || x.text !== o.x.text))) { o.x = x; o.an = t; }
     }
     for (const [id, o] of this.m) if (t - o.da > o.halten) this.m.delete(id);
-    const all = [...this.m.values()].sort((a, b) => RANG[a.x.level] - RANG[b.x.level] || a.nr - b.nr).map((o) => o.x);
+    const all = [...this.m.values()].sort((a, b) => RANG[a.x.level] - RANG[b.x.level] || !!a.x.fehlt - !!b.x.fehlt /* was falsch ist, vor dem, was nur fehlt */ || a.nr - b.nr).map((o) => o.x);
     // Ideen kommen erst, wenn nichts mehr zu beheben ist
     return (all.some((x) => x.level === 'fehler' || x.level === 'warnung') ? all.filter((x) => x.level !== 'idee') : all).slice(0, 6);
   }

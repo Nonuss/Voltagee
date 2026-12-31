@@ -30,6 +30,7 @@ Lern- und Bauwerkzeug für Elektronik. Leitidee und Gestaltungswerte stehen in `
 - `src/ui`: Werkbank (`stage.js`, mehrere Finger drücken mehrere Taster, `mehr`), Stromansicht (`flow.js`), Bewegung und Hinweis dazu (`strom.js`), Oszilloskop (`code.js`), Messwerte als Text (`werte.js`), ruhige Meldungen (`ruhe.js`, nichts darf im Takt des Stroms wechseln).
 
 - In Tutorials und Projekten meldet sich der Helfer erst, wenn alles steckt, und nur bei Fehler oder Warnung (`raet`, `helfer` in `panels.js`). Bei der Fehlersuche bleibt er still.
+- Die wichtigste Meldung steht groß auf voller Fläche (`kopf`, `art`, `melden` in `panels.js`): rot für falsch, dunkel für „fehlt noch“ (`fehlt: true` in `advise`) und Warnungen. Das Teil dazu ist auf der Werkbank umrandet (`mark` in `stage.js`), am Handy steht der Streifen `.melde` über der unteren Leiste. Titel sind ganze Sätze, die auch groß gut klingen. Findet der Helfer nichts, heißt es „Kein Fehler gefunden“, nie „Funktioniert“.
 
 ## Messwerte
 - Anzeigen nie aus `e.mean`, `e.rms` oder `vMean` lesen, das sind Werte eines einzelnen Bildes. Immer `src/ui/werte.js` nehmen (ganze Perioden, Effektivwert mit ~).
