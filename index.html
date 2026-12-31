@@ -18,7 +18,7 @@
 <meta property="og:image" content="https://nonuss.github.io/Voltagee/teilen.jpg">
 <meta property="og:locale" content="de_AT">
 <meta name="twitter:card" content="summary_large_image">
-<script>try{var v=location.hash;document.documentElement.dataset.view=v.indexOf('#/strom')===0?'strom':v.indexOf('#/nachschlagen')===0?'nachschlagen':v.indexOf('#/agent')===0||v.indexOf('#plan=')===0?'agent':v.indexOf('#/nachbauen')===0?'nachbauen':'bauen'}catch(e){}</script>
+<script>try{var v=location.hash;document.documentElement.dataset.view=v.indexOf('#/strom')===0?'strom':v.indexOf('#/lernen')===0||v.indexOf('#/tutorial')===0?'lernen':v.indexOf('#/nachschlagen')===0?'nachschlagen':v.indexOf('#/agent')===0||v.indexOf('#plan=')===0?'agent':v.indexOf('#/nachbauen')===0?'nachbauen':'bauen'}catch(e){}</script>
 <script type="module" src="/src/main.js"></script>
 </head>
 <body>
@@ -43,6 +43,7 @@
   <aside class="side" aria-label="Vorschläge und Werte"></aside>
   <section class="drawer" aria-label="Code, serieller Monitor und Oszilloskop"></section>
 </main>
+<main class="lernen" id="lernen" hidden></main>
 <main class="book" id="nachschlagen" hidden></main>
 <main class="agent" id="agent" hidden></main>
 <main class="agent nach" id="nachbauen" hidden></main>

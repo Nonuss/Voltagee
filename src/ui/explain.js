@@ -19,7 +19,11 @@ export function explain(p, e, sim) {
     case 'motor': return Math.abs(st.w || 0) < 2 ? (small ? 'Er steht still, weil kein Strom fließt.' : `Er bekommt ${A(I)}, das reicht nicht zum Drehen.`) : `Er dreht sich mit etwa ${Math.round((Math.abs(st.w) * 60) / 6.2832 / 10) * 10} Umdrehungen pro Minute und zieht ${A(I)}.`;
     case 'lamp': return small ? 'Der Draht ist kalt.' : `Der Draht ist rund ${Math.round((st.T - 273) / 10) * 10} °C heiß.`;
     case 'button': return Math.abs(u) < 0.05 && !small ? `Gedrückt: Er leitet ${A(I)}.` : 'Links und rechts sind getrennt, solange du nicht drückst.';
-    case 'pot': return `Der Schleifer steht auf ${Math.round(p.props.pos * 100)} % des Wegs. An ihm liegen ${V(v(1))}.`;
+    case 'pot': {
+      const l = p.props.r * p.props.pos, r = p.props.r - l, O = (x) => `<b class="r">${si(Math.round(x), 'Ω')}</b>`, il = cur(e, 0), ir = cur(e, 2), nur = il < 2e-6 && ir > 2e-6 ? 'rechte' : ir < 2e-6 && il > 2e-6 ? 'linke' : '';
+      if (nur) return `Der Strom nimmt nur das ${nur} Stück der Bahn, das sind gerade ${O(nur === 'rechte' ? r : l)}. Drehst du nach ${nur === 'rechte' ? 'rechts' : 'links'}, wird es kürzer, und es fließt mehr Strom.`;
+      return `Der Schleifer teilt die Bahn: links ${O(l)}, rechts ${O(r)}. An ihm liegen ${V(v(1))}.`;
+    }
     case 'npn': { const o = p.props.model === 'PN2222A' ? [2, 1, 0] : [0, 1, 2], ic = Math.abs(Q.m[o[0]]), ib = Math.abs(Q.m[o[1]]); return ic < 2e-6 ? 'Er sperrt. In die Basis fließt kein Strom.' : `${A(ib)} in die Basis schalten ${A(ic)} vom Kollektor zum Emitter${ib > 1e-7 ? `, das ist das ${Math.round(ic / ib)}-Fache` : ''}.`; }
     case 'pnp': { const ic = Math.abs(Q.m[0]), ib = Math.abs(Q.m[1]); return ic < 2e-6 ? 'Er sperrt.' : `${A(ib)} aus der Basis schalten ${A(ic)} vom Emitter zum Kollektor.`; }
     case 'mosfet': { const g = v(0) - v(2); return Math.abs(Q.m[1]) < 2e-6 ? `Er sperrt. Am Gate liegen ${V(g)}.` : `Am Gate liegen ${V(g)}, deshalb leitet er ${A(Q.m[1])}. In das Gate selbst fließt fast nichts.`; }

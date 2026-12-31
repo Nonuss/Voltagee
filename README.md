@@ -8,7 +8,7 @@ Schaltungen mit Arduino und Steckbrett im Browser bauen und zusehen, wie der Str
 - **Strom:** Das Licht geht aus, und du siehst an jeder Stelle, wohin wie viel Strom fließt. Mit Zeitlupe, Messwerten und Oszilloskop.
 - **Nachschlagen:** 69 Begriffe von Spannung über Induktion bis zum Programmieren, jeder mit einem Bild, an dem du selbst drehen kannst.
 
-- **Lernen:** zehn Tutorials von Grund auf, 31 Projekte und 18 kaputte Aufbauten zum Fehlersuchen.
+- **Lernen:** ein Kurs mit 54 Lektionen, von der ersten Lampe bis zur Alarmanlage. Jede beantwortet eine Warum-Frage zum Lesen, danach baust du es auf der Werkbank. Fünf kurze Erklärfilme. Dazu 31 Projekte und 18 kaputte Aufbauten zum Fehlersuchen.
 - **Echt nachbauen:** Einkaufsliste, Steckplan und Programm als Datei für jeden Aufbau.
 
 ## Rechnen

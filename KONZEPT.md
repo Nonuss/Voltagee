@@ -26,3 +26,6 @@
 - Dioden mit Shockley-Gleichung und Bahnwiderstand (Lambert W), Bipolartransistor nach Ebers-Moll, MOSFET quadratisch.
 - Kabelströme aus der Knotenregel, Ströme in den Steckbrettfedern aus den Teilsummen.
 - Arduino-Code wird in Voltagee übersetzt und im Takt der Schaltung ausgeführt (int 16 Bit, PWM 490/980 Hz, ADC 10 Bit).
+
+## Kurs (31.12.2026)
+Zuerst verstehen, dann bauen. „Lernen“ ist eine eigene Ansicht mit großer Lesespalte: eine Frage als Überschrift, die kurze Antwort, dann die Ursache Schritt für Schritt, mit Bildern zum Verstellen, Rechnungen und Verweisen. Erst danach geht es auf die Werkbank. Dort ist die Teileleiste weg und die Anleitung breit, mit Reglern und einer Rechnung, die mitläuft. Der Kurs beginnt mit neun Schaltungen ohne Arduino. Filme nur dort, wo Bewegung mehr erklärt als Text (fünf Stück, gezeichnet und gerechnet, mit Text im Bild und wahlweise der Stimme des Geräts).

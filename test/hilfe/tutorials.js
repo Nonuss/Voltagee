@@ -22,7 +22,8 @@ export function stand(t, kap) {
 const auf = (...L) => L.flatMap((k) => [{ setze: { [k]: true }, warte: 0.3 }, { setze: { [k]: false }, warte: 0.3 }]);
 export const SPIEL = {
   'ampel-kurs/1': [{ warte: 3 }], 'merkspiel/1': [{ setze: { T1: false, T2: false, T4: false }, warte: 0.2 }],
-  'strom-verstehen/0': [{ setze: { S1: 'links' }, warte: 0.5 }], 'strom-verstehen/1': [{ setze: { S1: 'rechts' } }, { setze: { R1: { r: 1000 } } }], 'strom-verstehen/4': [{ setze: { LDR1: 1000 } }],
+  'stromkreis/1': [{ setze: { BAT: { v: 1.5 } } }], 'widerstand/0': [{ setze: { R1: { r: 2200 } } }, { setze: { R1: { r: 470 } } }], 'widerstand/1': [{ setze: { R1: { r: 330 } } }, { setze: { R1: { r: 10000 } } }],
+  'reihe/1': [{ setze: { R2: { r: 1000 } } }, { setze: { R2: { r: 100 } } }], 'teiler/1': [{ setze: { POTI: 0.333 } }, { setze: { POTI: 1 } }],
   'lichtleiste/1': [{ warte: 3 }], 'lichtleiste/2': [{ warte: 2 }], 'lichtleiste/3': [{ setze: { POTI: 0 }, warte: 0.3 }],
   'fahrwerk/0': [{ warte: 6 }], 'fahrwerk/1': [{ warte: 5 }], 'fahrwerk/2': [{ setze: { JOY: 'mitte' }, warte: 3 }],
   'erste-schritte/4': [{ setze: { POTI: 0.1 } }, { setze: { POTI: 1 } }], 'radar/1': [{ warte: 9 }], 'lueftung/1': [{ setze: { POTI: 0.37 }, warte: 1 }], 'lueftung/2': [{ warte: 5.5 }],
@@ -37,7 +38,7 @@ for (const t of TUTORIALS.filter((_, i) => i % 2 === teil)) {
       s.plan.proben.push(...(SPIEL[`${t.id}/${kap}`] || [])); let b; const p = pruefe(s.plan, s, { beim: (sim) => { b ||= new Beobachter(sim, s.ids); b.tick(k.seh); } });
       // Kleine Testprogramme verwenden absichtlich nicht jeden Pin
       assert.deepEqual(p.meldungen.filter((m) => m.code !== 'pins' || kap === t.kapitel.length - 1), [], wo);
-      if (!['merkspiel/3', 'lichtleiste/4'].includes(`${t.id}/${kap}`)) k.seh.forEach(([x], i) => assert.ok(b.fertig.has(i), `${wo}: Ziel „${x}“ ist nicht erreichbar`));
+      if (!['merkspiel/3', 'lichtleiste/4', 'led/0' /* umdrehen, siehe kurs.test.js */].includes(`${t.id}/${kap}`)) k.seh.forEach(([x], i) => assert.ok(b.fertig.has(i), `${wo}: Ziel „${x}“ ist nicht erreichbar`));
       for (const m of p.messwerte) if (['led'].includes(s.plan.teile.find((x) => x.name === m.teil).type)) assert.ok(m.strom_mA < (t.id === 'lichtleiste' ? 1 : 0.1) /* beim Einschalten zeigt der Chip kurz ein zufälliges Muster */ || (m.strom_mA >= (t.ohne ? 3 : 4) && m.strom_mA <= 20), `${wo}: ${m.teil} mit ${m.strom_mA} mA`);
     }
   });

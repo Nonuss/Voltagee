@@ -57,7 +57,7 @@ void loop() {
         ['delay(200);', 'Fünf Mal pro Sekunde neu anzeigen genügt.']],
       ablauf: ['Der Fühler gibt bei 21 Grad 0,71 V aus.', 'analogRead() vergleicht das mit 5 V und liefert rund 145.', 'Das Programm rechnet zurück: 145 mal 5 durch 1024 sind 0,708 V. Minus 0,5 und mal 100 ergibt 20,8 Grad.', 'Auf dem Display steht deshalb 20.8, obwohl es 21 Grad hat. Feiner als ein halbes Grad kann der Arduino hier nicht unterscheiden.'],
       frage: ['Welche Spannung liefert der Fühler bei minus 10 Grad?', '0,4 V. Genau dafür beginnt er bei 0 Grad schon mit 0,5 V, so bleibt auch bei Frost eine positive Spannung übrig.'],
-      probier: 'Wähl den Temperatursensor aus und verstell die Temperatur.', seh: [['Das Display zeigt die eingestellte Temperatur', (x) => Math.abs(parseFloat(x.lcd()[1]) - x.wert('FUEHLER', 'temp')) < 1], ['Du hast es wärmer als 28 Grad gemacht', (x) => x.wert('FUEHLER', 'temp') > 28]],
+      probier: 'Verstell die Temperatur und schau zu, wie die Spannung mitgeht.', seh: [['Das Display zeigt die eingestellte Temperatur', (x) => Math.abs(parseFloat(x.lcd()[1]) - x.wert('FUEHLER', 'temp')) < 1], ['Du hast es wärmer als 28 Grad gemacht', (x) => x.wert('FUEHLER', 'temp') > 28]],
       proben: [{ warte: 1, erwarte: { LCD1: '20.8 C' } }, { setze: { FUEHLER: 30 }, warte: 1, erwarte: { LCD1: ' C' } }] },
     { titel: 'Die Wunschtemperatur', text: ['Mit dem Drehknopf sagst du der Anlage, wie warm es sein darf. Das Programm rechnet seine Stellung in einen Bereich von 15 bis 35 Grad um.'],
       code: `#include <LiquidCrystal_I2C.h>
@@ -87,7 +87,7 @@ void loop() {
         ['zeile(1, "Soll " + String(soll) + " C");', 'Darunter steht, wie warm es sein soll. soll ist ein int und hat deshalb kein Komma.']],
       ablauf: ['Du drehst, und die Spannung am mittleren Bein ändert sich.', 'analogRead() liefert eine Zahl zwischen 0 und 1023.', 'map() macht daraus ganze Grade. Rund 51 Stufen des Knopfs ergeben denselben Wert, so springt die Anzeige nicht ständig.', 'Das Display zeigt beide Werte untereinander.'],
       frage: ['Du möchtest von 10 bis 30 Grad einstellen. Was änderst du?', 'Nur die letzten beiden Zahlen in map(): aus 15 und 35 werden 10 und 30.'],
-      probier: 'Dreh am Potentiometer und stell 22 Grad ein.', seh: [['Der Wunsch steht auf 22 Grad', (x) => x.lcd()[1].startsWith('Soll 22')]], proben: [{ warte: 1, erwarte: { LCD1: 'Soll 2' } }, { setze: { POTI: 1 }, warte: 1, erwarte: { LCD1: 'Soll 35 C' } }, { setze: { POTI: 0 }, warte: 1, erwarte: { LCD1: 'Soll 15 C' } }] },
+      probier: 'Stell mit dem Drehknopf 22 Grad ein.', seh: [['Der Wunsch steht auf 22 Grad', (x) => x.lcd()[1].startsWith('Soll 22')]], proben: [{ warte: 1, erwarte: { LCD1: 'Soll 2' } }, { setze: { POTI: 1 }, warte: 1, erwarte: { LCD1: 'Soll 35 C' } }, { setze: { POTI: 0 }, warte: 1, erwarte: { LCD1: 'Soll 15 C' } }] },
     { titel: 'Der Motor', text: ['Ein Pin liefert höchstens 20 Milliampere, der Motor braucht ein Vielfaches davon. Deshalb schaltet der Pin nur einen MOSFET, und der schaltet den Motor.', 'Achte auf die Diode. Im Motor steckt eine Spule, und eine Spule will ihren Strom behalten. Schaltest du ihn plötzlich ab, treibt sie die Spannung hoch. Ohne Diode könnte das den MOSFET zerstören.', 'Dieses kleine Programm lässt den Motor nur an- und auslaufen, damit du den Aufbau prüfen kannst.'],
       code: `const int MOTOR = 6;
 

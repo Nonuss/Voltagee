@@ -8,7 +8,7 @@ import { SHAPE, terminals } from '../core/terminals.js';
 import { UNO_PINS } from '../core/elements.js';
 import { U, key } from '../core/geom.js';
 import { icon } from './icons.js';
-import { arm, armed, dragIn, disarm, zoomAt, fit, delSel, copySel, turnSel, flipSel, aim, mark, showGhost, goTo, fieldText } from './stage.js';
+import { arm, armed, dragIn, disarm, zoomAt, fit, delSel, copySel, turnSel, flipSel, aim, mark, showGhost, goTo } from './stage.js';
 import { netText, curText, dropText, wireText, alternating } from './werte.js';
 import { showTab, drawer, gotoLine } from './code.js';
 import { setSound } from './sound.js';
@@ -21,6 +21,8 @@ import { umriss } from './umriss.js';
 import { ramp, scale } from './flow.js';
 import { guideHtml, guideAct, guideTick, guideZiele } from './guide.js';
 import { raetselTick } from './raetsel.js';
+import { field, eingabe, nachziehen } from './regler.js';
+import { tutEingabe, tutHalten } from './tutorial.js';
 import { openLibrary } from './library.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -28,10 +30,10 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 void DEFS;
 
 // ---------- Kopfleiste ----------
-const VIEWS = [['bauen', 'Bauen', 'wrench'], ['strom', 'Strom', 'lightning'], ['nachschlagen', 'Nachschlagen', 'book-open']];
+const VIEWS = [['lernen', 'Lernen', 'path'], ['bauen', 'Bauen', 'wrench'], ['strom', 'Strom', 'lightning'], ['nachschlagen', 'Nachschlagen', 'book-open']];
 export function initBar() {
   $('.views').innerHTML = VIEWS.map(([v, l, i]) => `<a href="#/${v}" data-v="${v}">${icon(i)}<span>${l}</span></a>`).join('');
-  $('.tools').innerHTML = `<button class="btn" data-t="lib" aria-label="Tutorials und Projekte">${icon('folder-open')}<span>Tutorials</span></button>
+  $('.tools').innerHTML = `<button class="btn" data-t="lib" aria-label="Projekte und Fehlersuche">${icon('folder-open')}<span>Projekte</span></button>
   <div class="grp edit"><button class="ib" data-t="undo" aria-label="Rückgängig" title="Rückgängig (⌘Z)">${icon('arrow-u-up-left')}</button><button class="ib" data-t="redo" aria-label="Wiederholen" title="Wiederholen (⇧⌘Z)">${icon('arrow-u-up-right')}</button></div>
   <button class="ib run" data-t="run"></button>
   <button class="ib" data-t="sound"></button><button class="btn" data-t="share">${icon('share-network')}<span>Teilen</span></button>`;
@@ -97,7 +99,7 @@ export function initSide() {
   const hov = (e) => { const a = e.target.closest?.('[data-adv]'), it = a && list.find((x) => x.id === a.dataset.adv); aim(it?.targets || []); const f = e.target.closest?.('[data-fix]'), fx = f && it?.fixes[+f.dataset.fix]; if (fx?.run) { const g = structuredClone(app.c); try { fx.run(g); } catch { return; } const old = new Map([...app.c.parts, ...app.c.wires].map((o) => [o.id, JSON.stringify(o)])); const nw = (o) => old.get(o.id) !== JSON.stringify(o); showGhost({ parts: g.parts.filter(nw), wires: g.wires.filter(nw) }); } else showGhost(null); };
   $('.advlist').addEventListener('pointerover', (e) => { if (e.pointerType !== 'touch') hov(e); }); $('.advlist').addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') zeiger = uhr() + 4; }); $('.advlist').addEventListener('focusin', hov); $('.advlist').addEventListener('pointerleave', () => { zeiger = 0; aim([]); showGhost(null); });
   $('.ins').addEventListener('click', insClick); $('.ins').addEventListener('input', insInput); $('.ins').addEventListener('change', insInput);
-  $('.guide').addEventListener('click', guideAct); $('.lesen').addEventListener('click', lesenAct); $('.lesen').addEventListener('change', lesenAct);
+  $('.guide').addEventListener('click', guideAct); for (const x of ['input', 'change']) $('.guide').addEventListener(x, tutEingabe); $('.guide').addEventListener('pointerdown', tutHalten); $('.lesen').addEventListener('click', lesenAct); $('.lesen').addEventListener('change', lesenAct);
   on('sel circuit view', () => { inspector(true); }); on('circuit compiled', () => { stand++; }); on('circuit view compiled run', () => refresh(true)); on('gedreht', (g) => toast(`${g[0].type === 'led' ? 'Die LED' : 'Der Summer'} wurde passend gedreht. ${g[0].type === 'led' ? 'Das lange Bein' : 'Plus'} gehört zur Plusseite.`)); on('view guide open', layout); on('open', () => showGhost(null)); on('sel', () => { if (app.sel.size && matchMedia('(max-width: 899px)').matches && app.view !== 'nachschlagen') document.documentElement.classList.add('has-sel'); else document.documentElement.classList.remove('has-sel'); });
   layout();
 }
@@ -107,10 +109,10 @@ const raet = () => { const g = app.guide; return !g || (!g.raetsel && (g.tut ? [
 const helfer = () => { $('.adv').hidden = app.view === 'strom' || !raet() || (!!app.guide && !schlimm); document.documentElement.classList.toggle('needs-help', schlimm && raet()); melden(); };
 let schlimm = false, kopf = null, art = '';
 function layout() {
-  const st = app.view === 'strom'; document.documentElement.classList.toggle('guiding', !!app.guide && app.view === 'bauen'); $('.lesen').hidden = !st; $('.adv').hidden = true; helfer(); $('.guide').hidden = st || !app.guide; if (st) lesen(); if (app.guide) $('.guide').innerHTML = guideHtml(); if (!app.guide?.raetsel !== !stumm) { stumm = !stumm; refresh(true); } inspector(true);
+  const st = app.view === 'strom'; document.documentElement.classList.toggle('guiding', !!app.guide && app.view === 'bauen'); document.documentElement.classList.toggle('lernt', !!app.guide?.tut && app.view === 'bauen'); document.documentElement.classList.toggle('ohne', !!app.guide?.ohne); if (!app.guide?.tut) document.documentElement.classList.remove('regal'); $('.lesen').hidden = !st; $('.adv').hidden = true; helfer(); $('.guide').hidden = st || !app.guide; if (st) lesen(); if (app.guide) $('.guide').innerHTML = guideHtml(); if (!app.guide?.raetsel !== !stumm) { stumm = !stumm; refresh(true); } inspector(true);
 }
 export function refresh(force) {
-  if (app.view === 'nachschlagen' || app.view === 'agent') return; if (app.guide) { guideTick(); }
+  if (['nachschlagen', 'agent', 'lernen'].includes(app.view)) return; if (app.guide) { guideTick(); }
   if (zieht || (uhr() < zeiger && !force)) return; // nichts unter der Maus verschieben
   list = app.guide?.raetsel ? [] : ruhe.liste(advise(app).filter((x) => !app.guide?.tut || x.id !== 'pins') /* manches Teil bekommt seinen Code erst im nächsten Kapitel */, uhr(), stand); const s = JSON.stringify(list.map((x) => [x.id, x.level, x.title, x.text, x.fixes?.map((f) => f.label)])); werte(); if (s === sig) return helfer(); sig = s;
   const bad = list.some((x) => x.level === 'fehler'), warn = list.some((x) => x.level === 'warnung'), idle = !app.c.parts.length;
@@ -129,18 +131,10 @@ function melden() {
 }
 export const adviceList = () => list;
 
-const field = (p, f) => {
-  const [k, lab, kind, o] = f, v = p.props[k], id = `f-${k}`;
-  if (kind === 'select') return `<div class="row"><label for="${id}">${lab}</label><select id="${id}" data-k="${k}" data-kind="select">${o.map(([x, t], i) => `<option value="${i}"${String(x) === String(v) ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`;
-  if (kind === 'preset') return `<div class="row"><label for="${id}">${lab}</label><select id="${id}" data-k="${k}" data-kind="preset">${o.map(([t, x], i) => `<option value="${i}"${Object.keys(x).every((m) => x[m] === p.props[m]) ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`;
-  if (kind === 'bool') return `<div class="row"><label for="${id}">${lab}</label><input id="${id}" type="checkbox" class="sw" data-k="${k}" data-kind="bool"${v ? ' checked' : ''}></div>`;
-  const [lo, hi] = o, r = kind === 'log' ? (Math.log(v / lo) / Math.log(hi / lo)) * 1000 : ((v - lo) / (hi - lo)) * 1000;
-  return `<div class="rng"><label for="${id}">${lab}<output>${fieldText(f, v)}</output></label><input id="${id}" type="range" min="0" max="1000" value="${r}" data-k="${k}" data-kind="${kind}"></div>`;
-};
 function inspector(force) {
   const box = $('.ins'), ids = [...app.sel], o = ids.length === 1 && byId(app.c, ids[0]), edit = app.view === 'bauen'; const s = `${app.view}|${ids.join()}|${o ? JSON.stringify({ ...o, x: 0, y: 0, ends: 0, a: 0, b: 0, props: null }) : ''}`;
   if (!ids.length) { box.innerHTML = ''; insSig = ''; return; }
-  if (s === insSig) { if (force && o && !isWire(o)) (CATALOG[o.type].fields || []).forEach((f) => { const i = $(`#f-${f[0]}`, box); if (!i || i === document.activeElement) return; if (f[2] === 'range' || f[2] === 'log') { const [lo, hi] = f[3], v = o.props[f[0]]; i.value = f[2] === 'log' ? (Math.log(v / lo) / Math.log(hi / lo)) * 1000 : ((v - lo) / (hi - lo)) * 1000; i.previousElementSibling.querySelector('output').textContent = fieldText(f, v); } else if (f[2] === 'bool') i.checked = o.props[f[0]]; else if (f[2] === 'select') i.value = f[3].findIndex(([x]) => String(x) === String(o.props[f[0]])); }); gehalten(); live(); return; }
+  if (s === insSig) { if (force && o && !isWire(o)) nachziehen(box, o); gehalten(); live(); return; }
   insSig = s; const act = (a, i, l) => `<button class="btn sm" data-i="${a}">${icon(i)}${l}</button>`;
   if (!o) { box.innerHTML = `<div class="ih"><h2>Auswahl</h2><button class="ib" data-i="none" aria-label="Auswahl aufheben">${icon('x')}</button></div><p>Zieh die markierten Teile gemeinsam an einen anderen Platz.</p><div class="ia">${act('copy', 'copy-simple', 'Verdoppeln')}${act('del', 'trash', 'Löschen')}</div>`; return; }
   if (isWire(o)) { box.innerHTML = `<div class="ih"><h2>Kabel</h2><button class="ib" data-i="none" aria-label="Auswahl aufheben">${icon('x')}</button></div>${edit ? `<div class="cols" role="group" aria-label="Kabelfarbe">${Object.entries(WIRE).filter(([k]) => k !== 'braun' && k !== 'grau').map(([k, v]) => `<button data-col="${k}" style="--c:${v}" aria-label="${k.replace('ue', 'ü').replace('weiss', 'weiß')}" aria-pressed="${o.color === k}"></button>`).join('')}</div>` : ''}<dl class="live"></dl>${edit ? `<div class="ia">${o.bend ? act('unbend', 'path', 'Gerade ziehen') : ''}${act('del', 'trash', 'Löschen')}</div>` : ''}`; live(); return; }
@@ -180,14 +174,7 @@ function insClick(e) {
   if (a === 'wert') { const f = $('.ins .rat').__w?.fix; if (!f) return; let ids; commit((c) => { ids = f.run(c); }); for (const x of f.heal || []) app.sim.states.delete(x); if (f.heal) changed(); insSig = ''; select(byId(app.c, id) ? [id] : ids); inspector(); refresh(true); emit('built'); toast('Eingesetzt'); }
 }
 export function heal(id) { stand++; app.sim.states.delete(id); changed(); insSig = ''; inspector(); refresh(true); }
-let gest = false;
-function insInput(e) {
-  const i = e.target, k = i.dataset.k; if (!k) return; const id = [...app.sel][0], p = byId(app.c, id), f = CATALOG[p.type].fields.find((x) => x[0] === k), kind = i.dataset.kind;
-  if (e.type === 'change') { if (kind === 'range' || kind === 'log') { gest = false; return; } }
-  else if (kind !== 'range' && kind !== 'log') return;
-  if (kind === 'select') setProp(id, k, f[3][+i.value][0]); if (kind === 'preset') setProp(id, null, f[3][+i.value][1]); if (kind === 'bool') setProp(id, k, i.checked);
-  if (kind === 'range' || kind === 'log') { const [lo, hi, st] = f[3]; let v = kind === 'log' ? +(lo * (hi / lo) ** (i.value / 1000)).toPrecision(3) : lo + Math.round((((hi - lo) * i.value) / 1000) / st) * st; v = +v.toFixed(4); setProp(id, k, v, gest); gest = true; i.previousElementSibling.querySelector('output').textContent = fieldText(f, v); }
-}
+const insInput = (e) => eingabe(e, [...app.sel][0]);
 
 // ---------- Stromansicht lesen ----------
 const SPEEDS = [[1, 'Echtzeit'], [0.1, '10-mal langsamer'], [0.01, '100-mal langsamer'], [0.001, '1000-mal langsamer'], [1e-5, '100 000-mal langsamer']];
@@ -242,7 +229,7 @@ function shareSheet() {
 }
 // Leere Werkbank
 export function initEmpty() {
-  const e = $('.empty'); e.innerHTML = `<h2>Leere Werkbank</h2><p>Zieh links ein Bauteil heraus oder starte mit einem dieser Aufbauten.</p><div class="ia"><button class="btn pri" data-e="uno">Arduino und Steckbrett</button><button class="btn" data-e="bat">Batterie und Steckbrett</button><button class="btn" data-e="lib">Tutorials und Projekte</button></div>`;
+  const e = $('.empty'); e.innerHTML = `<h2>Leere Werkbank</h2><p>Zieh links ein Bauteil heraus oder starte mit einem dieser Aufbauten.</p><div class="ia"><button class="btn pri" data-e="uno">Arduino und Steckbrett</button><button class="btn" data-e="bat">Batterie und Steckbrett</button><a class="btn" href="#/lernen">Lernen</a><button class="btn" data-e="lib">Projekte</button></div>`;
   e.onclick = (ev) => { const x = ev.target.closest('[data-e]')?.dataset.e; if (!x) return; if (x === 'lib') return openLibrary(); commit((c) => { autoPlace(c, 'board'); autoPlace(c, x === 'uno' ? 'uno' : 'battery'); }); emit('fit'); };
   const f = () => { e.hidden = app.c.parts.length > 0 || app.view !== 'bauen'; }; on('circuit view', f); f();
 }

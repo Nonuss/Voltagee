@@ -6,6 +6,9 @@ import { BILDER, Figure, controls, frm } from './figur.js';
 import { icon } from '../ui/icons.js';
 import { openLibrary } from '../ui/library.js';
 import { project } from '../projects/index.js';
+import { app } from '../ui/app.js';
+import { TUTORIALS, LEKTIONEN } from '../tutorials/index.js';
+import { verweise } from '../kurs/text.js';
 
 const OWN = new Set(['ladung', 'strom', 'halbleiter', 'induktion', 'siebensegment']);
 let box, live = [], cur;
@@ -14,14 +17,17 @@ const low = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, 
 const clear = () => { live.forEach((f) => f.end()); live = []; };
 const nav = (id) => `<nav class="bnav" aria-label="Begriffe"><label class="bs">${icon('magnifying-glass')}<input type="search" placeholder="Begriff suchen" aria-label="Begriff suchen"></label>${GROUPS.map(([g, t]) => `<section><h3>${t}</h3><ul>${Object.keys(TITLES).filter((k) => TX[k].g === g).map((k) => `<li data-q="${low(`${titleOf(k)} ${k} ${TX[k].kern}`)}"><a href="#/nachschlagen/${k}"${k === id ? ' aria-current="page"' : ''}>${titleOf(k)}</a></li>`).join('')}</ul></section>`).join('')}<p class="none" hidden>Dazu gibt es keinen Eintrag. Versuch ein kürzeres Wort.</p><p class="legal"><a href="https://scirostudios.com/impressum.html">Impressum</a> <a href="./datenschutz.html">Datenschutz</a></p></nav>`;
 
+// Lektionen, die den Begriff erklären: zuerst die Grundlagen, die ihn zum Thema haben, dann alle, die darauf verweisen
+function imKurs(id) { const T = TUTORIALS.filter((t) => t.grund && t.lex.includes(id)); const L = LEKTIONEN.filter(({ t, k }) => t.grund && k.warum && verweise(k).includes(id)); const M = [...T.map((t) => LEKTIONEN.find((l) => l.t === t && l.k.warum && (verweise(l.k).includes(id) || t.ohne))).filter(Boolean), ...L]; return [...new Set(M)].slice(0, 3); }
 function entry(id) {
-  const e = TX[id], f = BILDER[id], p = e.pro && project(e.pro);
-  return `<article class="ent"><a class="back" href="#/nachschlagen">${icon('arrow-left')}Alle Begriffe</a><h1 tabindex="-1">${titleOf(id)}</h1><p class="kern">${frm(e.kern)}</p>
+  const e = TX[id], f = BILDER[id], p = e.pro && project(e.pro), kurs = imKurs(id);
+  return `<article class="ent">${app.ausKurs?.startsWith('#/lernen/') ? `<a class="zurk" href="${app.ausKurs}">${icon('arrow-left')}Zurück zur Lektion</a>` : ''}<a class="back" href="#/nachschlagen">${icon('arrow-left')}Alle Begriffe</a><h1 tabindex="-1">${titleOf(id)}</h1><p class="kern">${frm(e.kern)}</p>
   <figure class="fig${f.html ? ' lite' : ''}"><div class="fv"></div><figcaption class="fc"><p class="fr"></p><div class="ctl"></div>${f.html ? '' : `<button class="btn sm pp"></button>`}</figcaption></figure>${f.html || OWN.has(id) ? '' : '<p class="note" hidden>Die wandernden Punkte zeigen die technische Stromrichtung von Plus nach Minus. Die Elektronen selbst bewegen sich andersherum.</p>'}
   <div class="tx">${e.text.map((t) => `<p>${frm(t)}</p>`).join('')}</div>
   ${e.calc ? `<section class="calc"><h2>${e.calc[0]}</h2><p>${frm(e.calc[1])}</p><p class="res">${frm(e.calc[2])}</p></section>` : ''}
   ${e.irr ? `<section class="irr"><h2>Oft falsch verstanden</h2><p class="q">„${e.irr[0]}“</p><p>${e.irr[1]}</p></section>` : ''}
   ${p ? `<section class="pro"><div><h2>Bau es selbst: ${p.title}</h2><p>${p.text}</p></div><button class="btn pri" data-pro="${p.id}">Projekt ansehen</button></section>` : ''}
+  ${kurs.length ? `<section class="rel"><h2>Von Grund auf erklärt</h2><div class="glinks">${kurs.map((l) => `<a href="${l.adresse}">${l.k.warum}</a>`).join('')}</div></section>` : ''}
   <section class="rel"><h2>Passt dazu</h2><div class="glinks">${e.rel.map((r) => `<a href="#/nachschlagen/${r}">${titleOf(r)}</a>`).join('')}</div></section></article>`;
 }
 const MINI = ['induktion', 'spannung', 'pwm', 'magnetfeld', 'kondensator', 'motor'];

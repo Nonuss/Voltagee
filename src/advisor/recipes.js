@@ -23,7 +23,9 @@ export const NEEDS = {
   reed: [0, 1], pir: [0, 1, 2], joystick: [0, 1], hc595: [HC595.vcc, HC595.gnd, HC595.ser, HC595.takt, HC595.uebernahme, HC595.clr, HC595.oe], l293d: [L293.vcc, L293.vm, L293.gnd],
 };
 // Beim Motortreiber zählen nur die Hälften, an denen etwas hängt
-export const needsOf = (k, p) => (p.type === 'l293d' ? [...NEEDS.l293d, ...new Set(L293.k.filter(([, y]) => !k.loose(p, y)).flatMap(([a, , e]) => [a, e]))] : p.type === 'joystick' && [2, 3, 4].every((t) => k.loose(p, t)) ? [0, 1, 2, 3, 4] : NEEDS[p.type]);
+// Zwei Beine genügen, wenn das Potentiometer nur als verstellbarer Widerstand dient. An einem analogen Eingang braucht es alle drei
+const zweiBeine = (k, p) => !k.loose(p, 1) && k.loose(p, 0) !== k.loose(p, 2) && ![0, 1, 2, 3, 4, 5].some((n) => k.uno && k.pinNet(`A${n}`) === k.net(p, 1));
+export const needsOf = (k, p) => (p.type === 'pot' && zweiBeine(k, p) ? [1, k.loose(p, 0) ? 2 : 0] : p.type === 'l293d' ? [...NEEDS.l293d, ...new Set(L293.k.filter(([, y]) => !k.loose(p, y)).flatMap(([a, , e]) => [a, e]))] : p.type === 'joystick' && [2, 3, 4].every((t) => k.loose(p, t)) ? [0, 1, 2, 3, 4] : NEEDS[p.type]);
 export const can = (k, p) => !!recipe[p.type] && (!!k.uno || (!!k.source && ['led', 'motor', 'lamp', 'buzzer', 'elko', 'kerko', 'pot', 'resistor', 'coil', 'fuse', 'relay', 'ne555', 'reed'].includes(p.type)));
 
 function driver(k, p) { // Last über einen MOSFET schalten, samt Freilaufdiode

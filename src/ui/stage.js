@@ -327,7 +327,7 @@ export function initStage(r) {
   root = r; svg = el('svg', { class: 'world', 'aria-hidden': 'true' }); const ds = el('svg', { class: 'defs', width: 0, height: 0, 'aria-hidden': 'true' }); ds.innerHTML = `<defs>${DEFS}${EXTRA_DEFS}</defs>`; document.body.append(ds);
   world = el('g'); gBoard = el('g'); gLie = el('g'); gPart = el('g'); gWire = el('g'); gOver = el('g', { class: 'over' }); world.append(gBoard, gLie, gWire, gPart, gOver); night = el('rect', { class: 'night', width: '100%', height: '100%' }); svg.append(world, night);
   root.prepend(svg); tip = root.querySelector('.tip'); quick = root.querySelector('.quick');
-  new ResizeObserver(() => { const b = root.getBoundingClientRect(); if (!b.width) return; const first = !view.ready; view.x += (b.width - view.w) / 2; view.y += (b.height - view.h) / 2; view.w = b.width; view.h = b.height; view.ready = true; if (first) fit(true); else if (view.auto) fit(true, view.box); else applyView(); }).observe(root);
+  new ResizeObserver(() => { const b = root.getBoundingClientRect(); if (!b.width) return; const first = !view.ready; view.x += (b.width - view.w) / 2; view.y += (b.height - view.h) / 2; view.w = b.width; view.h = b.height; view.ready = true; if (first) fit(true, view.box); else if (view.auto) fit(true, view.box); else applyView(); }).observe(root);
   for (const n of ['keydown', 'blur']) root.addEventListener(n, () => root.classList.remove('zeigt')); // der Rahmen ist nur für die Tastatur da
   root.addEventListener('pointerdown', down); root.addEventListener('pointermove', move); root.addEventListener('pointerup', up); root.addEventListener('pointercancel', up);
   root.addEventListener('pointerleave', () => { if (!drag) { hover = null; tip.hidden = true; overlay(); } });

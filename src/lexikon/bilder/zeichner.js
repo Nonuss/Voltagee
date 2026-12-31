@@ -6,12 +6,12 @@ export const num = (x, d = 2) => { const r = Math.abs(x) < 0.5 * 10 ** -d ? 0 : 
 export function si(x, unit) { const a = Math.abs(x); if (a < 1e-12) return `0 ${unit}`; for (const [k, p] of [[1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n']]) if (a >= k * 0.9995 || k === 1e-9) { const y = x / k; return `${num(y, Math.abs(y) >= 100 ? 0 : Math.abs(y) >= 10 ? 1 : 2)} ${p}${unit}`; } }
 
 export class G {
-  constructor(ctx) { this.x = ctx; this.ph = []; this.sm = {}; this.fs = 12; this.hist = {}; }
-  begin(dt, t) { this.dt = dt; this.t = t; this.k = 0; const x = this.x; x.fillStyle = C.bg; x.fillRect(0, 0, W, H); x.lineCap = 'round'; x.lineJoin = 'round'; }
+  constructor(ctx, w = W, h = H) { this.x = ctx; this.W = w; this.H = h; this.ph = []; this.sm = {}; this.fs = 12; this.hist = {}; }
+  begin(dt, t) { this.dt = dt; this.t = t; this.k = 0; const x = this.x; x.fillStyle = C.bg; x.fillRect(0, 0, this.W, this.H); x.lineCap = 'round'; x.lineJoin = 'round'; }
   // weicher Übergang zu einem Zielwert
   s(key, to, tau = 0.12) { const a = this.sm[key] ?? to; return (this.sm[key] = this.dt ? a + (to - a) * (1 - Math.exp(-this.dt / tau)) : to); }
   // hält eine Beschriftung innerhalb der Fläche
-  in(s, x, a) { const w = this.x.measureText(s)?.width || 0, l = a === 'center' ? x - w / 2 : a === 'right' ? x - w : x; return x + Math.max(0, 5 - l) - Math.max(0, l + w - (W - 5)); }
+  in(s, x, a) { const w = this.x.measureText(s)?.width || 0, l = a === 'center' ? x - w / 2 : a === 'right' ? x - w : x; return x + Math.max(0, 5 - l) - Math.max(0, l + w - (this.W - 5)); }
   txt(s, x, y, c = C.ink2, a = 'left', o = {}) { const q = this.x; q.font = `${o.b ? 650 : 500} ${this.fs * (o.z || 1)}px 'Schibsted Grotesk Variable', sans-serif`; q.textAlign = a; q.textBaseline = 'middle'; q.fillStyle = c; q.fillText(s, this.in(s, x, a), y); return this; }
   val(s, x, y, c = C.ink, a = 'center', z = 1) { const q = this.x; q.font = `550 ${this.fs * z}px 'Martian Mono Variable', 'Schibsted Grotesk Variable', system-ui, monospace`; q.textAlign = a; q.textBaseline = 'middle'; q.fillStyle = c; q.fillText(s, this.in(s, x, a), y); return this; }
   path(p, c = C.wire, w = 3, close, fill) { const q = this.x; q.beginPath(); p.forEach(([a, b], i) => (i ? q.lineTo(a, b) : q.moveTo(a, b))); if (close) q.closePath(); if (fill) { q.fillStyle = fill; q.fill(); } if (c) { q.strokeStyle = c; q.lineWidth = w; q.stroke(); } return this; }

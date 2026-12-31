@@ -15,7 +15,7 @@ export const BAUTEIL = {
     'Eine LED bremst den Strom nicht. Bei Rot steigt er ab etwa 2 V steil an, bei Blau ab etwa 3 V. Darum gehört immer ein Widerstand in denselben Stromkreis.'] },
   resistor: { lex: 'widerstand', text: [
     'Ein Widerstand bremst den Strom. Wie stark, steht in Ohm (Ω). 1 kΩ sind 1000 Ω.',
-    'Wie viel Strom fließt, kannst du ausrechnen: Spannung geteilt durch Widerstand. Eine rote LED braucht 2 von den 5 V, für den Widerstand bleiben 3 V. 3 V durch 220 Ω ergeben knapp 14 Milliampere. Gemessen ist es etwas weniger, weil auch der Pin ein wenig bremst.',
+    'Drinnen liegt eine dünne Schicht, die schlechter leitet als Kupfer. Die Elektronen kommen nur mühsam hindurch und geben dabei Energie ab, der Widerstand wird warm. Wie viel Strom fließt, kannst du ausrechnen: Spannung geteilt durch Widerstand. Liegen an 1 kΩ 6 V, fließen 6 Milliampere.',
     'Er hat keine Richtung, du kannst ihn beliebig herum einstecken. Die farbigen Ringe verraten den Wert: Rot, Rot, Braun bedeutet 220 Ω.'] },
   button: { lex: 'taster', text: [
     'Ein Taster ist eine Brücke für den Strom, die nur da ist, solange du drückst.',
@@ -23,8 +23,8 @@ export const BAUTEIL = {
     'Setz ihn über die Rinne in der Mitte des Steckbretts. Dann liegen die zwei Seiten sicher in getrennten Reihen.'] },
   pot: { lex: 'poti', text: [
     'Ein Potentiometer, kurz Poti, ist ein Drehknopf mit drei Beinen.',
-    'Zwischen den beiden äußeren Beinen liegt eine Bahn aus Widerstandsmaterial. Das eine Ende hängt an 5 V, das andere an GND. Das mittlere Bein ist mit einem Schleifer verbunden, der über die Bahn wandert. Steht er in der Mitte, kommt die halbe Spannung heraus, also 2,5 V.',
-    'Das mittlere Bein gehört an einen analogen Eingang. Vertauschst du die äußeren zwei, funktioniert alles, nur dreht der Knopf in die andere Richtung.'] },
+    'Zwischen den beiden äußeren Beinen liegt eine Bahn, die schlecht leitet. Das mittlere Bein ist mit einem Schleifer verbunden, der über diese Bahn wandert. Nimmst du die Mitte und nur ein äußeres Bein, bekommst du einen Widerstand zum Einstellen. Schließt du beide äußeren Beine an Plus und Minus an, kommt in der Mitte eine Spannung zum Einstellen heraus.',
+    'Vertauschst du die äußeren zwei Beine, funktioniert alles, nur dreht der Knopf in die andere Richtung.'] },
   ldr: { lex: 'ldr', text: [
     'Ein Lichtsensor, kurz LDR, ist ein Widerstand, der sich mit der Helligkeit ändert.',
     'Licht schlägt in seinem Material Elektronen los, die dann beim Leiten helfen. Je heller es ist, desto kleiner wird sein Widerstand. Im Dunkeln ist es oft über eine Million Ohm, in einem hellen Raum sind es nur noch einige Hundert bis wenige Tausend.',
@@ -109,4 +109,8 @@ export const BAUTEIL = {
     'Ein Elko speichert für kurze Zeit elektrische Ladung.',
     'Innen sind zwei lange Folien aufgewickelt, die sich nicht berühren. Legst du eine Spannung an, sammeln sich auf der einen Elektronen, auf der anderen fehlen sie. Nimmst du die Spannung weg, bleibt der Unterschied, bis er sich über einen anderen Weg ausgleicht.',
     'Er hat Plus und Minus. Der helle Streifen und das kurze Bein markieren Minus. Verkehrt angeschlossen wird er heiß und kann platzen.'] },
+  meter: { lex: 'multimeter', text: [
+    'Ein Messgerät zeigt dir, was du nicht sehen kannst: Spannung, Strom oder Widerstand.',
+    'Für die Spannung hältst du es an zwei Punkte, ohne etwas umzubauen. Es vergleicht nur und lässt fast keinen Strom durch. Für den Strom muss es selbst Teil des Kreises werden, denn es zählt, was durch es hindurchfließt. Dafür hat es dann fast keinen Widerstand.',
+    'Halte es deshalb nie direkt an Plus und Minus, solange es auf Strom gestellt ist. Das wäre ein Kurzschluss.'] },
 };

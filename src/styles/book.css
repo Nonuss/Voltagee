@@ -20,3 +20,6 @@ var { font-style: normal; font-weight: 700; } .calc var.u { color: var(--u); } v
 }
 .note { font-size: 14px; color: var(--ink2); margin: -18px 0 28px; }
 @media (max-width: 899px) { .note { margin-top: -12px; } }
+
+.zurk { display: flex; width: fit-content; align-items: center; gap: 7px; min-height: 44px; margin: -14px 0 10px; font-weight: 600; font-size: 15px; text-decoration: none; }
+@media (max-width: 899px) { .zurk { margin: 0; } .zurk + .back { display: none; } }
