@@ -28,3 +28,9 @@ test('delay verpasst den Taster, millis nicht; der Interrupt merkt ihn immer', (
   const y = spiel('interrupt'); while (y.s.l !== 2) y.los(0.02); y.v.d++; y.los(0.1); assert.equal(y.s.isr, 1); y.los(1.5); assert.deepEqual([y.s.z, y.s.isr, y.s.l], [1, 0, 2]);
 });
 test('EEPROM behält, der Arbeitsspeicher vergisst', () => { const x = spiel('eeprom'); x.v.p++; x.los(0.1); assert.deepEqual([x.s.ram, x.s.ee], [4, 3]); x.v.an = false; assert.match(x.los(0.1), /leer/); x.v.an = true; x.los(0.1); assert.equal(x.s.ram, 3); x.v.p++; x.los(0.1); x.v.s++; x.los(0.1); x.v.an = false; x.los(0.1); x.v.an = true; x.los(0.1); assert.deepEqual([x.s.ram, x.s.ee], [4, 4]); });
+test('Zustände ganzer Ansichten heißen nie wie ein gestaltetes Element', async () => { // „search“ machte die Seite beim Suchen 36 Pixel hoch
+  const { readFileSync, readdirSync } = await import('node:fs'), lies = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
+  const css = readdirSync(new URL('../src/styles/', import.meta.url)).filter((f) => f.endsWith('.css')).map((f) => lies(`styles/${f}`)).join('\n'), namen = new Set();
+  for (const f of ['lexikon/view.js', 'ui/lernen.js', 'main.js', 'ui/tutorial.js', 'ui/guide.js']) for (const m of lies(f).matchAll(/\b(?:box|documentElement)\.classList\.(?:toggle|add)\('([\w-]+)'/g)) namen.add(m[1]);
+  assert.ok(namen.has('gefiltert') && namen.size > 2); for (const n of namen) assert.doesNotMatch(css, new RegExp(`(^|[},\\n])\\s*\\.${n}\\s*[{,]`), n);
+});

@@ -35,13 +35,13 @@ const home = () => `<div class="ent home"><h1 tabindex="-1">Nachschlagen</h1><p 
 
 export function initBook(el) {
   box = el;
-  box.addEventListener('input', (e) => { if (e.target.type !== 'search') return; const q = low(e.target.value.trim()); let n = 0; box.querySelectorAll('.bnav section').forEach((s) => { let m = 0; s.querySelectorAll('li').forEach((l) => { l.hidden = !!q && !q.split(/\s+/).every((w) => l.dataset.q.includes(w)); if (!l.hidden) m++; }); s.hidden = !m; n += m; }); box.querySelector('.none').hidden = n > 0; box.classList.toggle('search', !!q); });
+  box.addEventListener('input', (e) => { if (e.target.type !== 'search') return; const q = low(e.target.value.trim()); let n = 0; box.querySelectorAll('.bnav section').forEach((s) => { let m = 0; s.querySelectorAll('li').forEach((l) => { l.hidden = !!q && !q.split(/\s+/).every((w) => l.dataset.q.includes(w)); if (!l.hidden) m++; }); s.hidden = !m; n += m; }); box.querySelector('.none').hidden = n > 0; box.classList.toggle('gefiltert', !!q); });
   box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.type === 'search') box.querySelector('.bnav li:not([hidden]) a')?.click(); });
   box.addEventListener('click', (e) => { const p = e.target.closest('[data-pro]')?.dataset.pro; if (p) openLibrary(p); });
 }
 export function showBook(id) {
   if (id && !TX[id]) id = undefined; const first = !box.firstChild, same = cur === (id || ''); if (same && !first) return; cur = id || ''; clear(); const keep = box.querySelector('.bnav'); const y = keep?.scrollTop || 0;
-  box.classList.toggle('at', !!id); box.classList.remove('search'); box.innerHTML = nav(id) + (id ? entry(id) : home()); box.scrollTop = 0; box.querySelector('.bnav').scrollTop = y; box.querySelector('.bnav [aria-current]')?.scrollIntoView({ block: 'nearest' }); box.scrollTop = 0;
+  box.classList.toggle('at', !!id); box.classList.remove('gefiltert'); box.innerHTML = nav(id) + (id ? entry(id) : home()); box.scrollTop = 0; box.querySelector('.bnav').scrollTop = y; box.querySelector('.bnav [aria-current]')?.scrollIntoView({ block: 'nearest' }); box.scrollTop = 0;
   document.title = id ? `${titleOf(id)} | Voltagee` : 'Nachschlagen | Voltagee';
   if (id) { const fig = new Figure(box.querySelector('.fv'), id); live.push(fig); fig.out = box.querySelector('.fr'); fig.note = box.querySelector('.note'); fig.pre(); controls(fig, box.querySelector('.ctl')); const b = box.querySelector('.pp'); if (b) { const lab = () => (b.innerHTML = `${icon(fig.on ? 'pause' : 'play')}${fig.on ? 'Anhalten' : 'Abspielen'}`); fig.toggle = () => { fig.on = !fig.on; lab(); }; b.onclick = fig.toggle; lab(); } fig.settle(); if (fig.f.html) fig.paint(); } else box.querySelectorAll('[data-m]').forEach((m) => { const fig = new Figure(m, m.dataset.m, true); live.push(fig); fig.pre(); if (!fig.on) fig.settle(); else fig.step(0); });
   if (!first) box.querySelector('h1').focus({ preventScroll: true });
